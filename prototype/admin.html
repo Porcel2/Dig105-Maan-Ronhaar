@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodu admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#16201D; --green:#0E5A4C; --mint:#BFE3D6; --terra:#D9643A; --ivory:#F6F2EA; --line:#D8D2C6; --muted:#56605C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ivory); color: var(--ink); font: 15px/1.45 "DM Sans", system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: #fff; }
+  h1 { font: 700 20px Sora, sans-serif; margin: 0; } h2 { font: 700 18px Sora, sans-serif; margin: 0 0 12px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 24px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .stat b { display: block; font: 700 24px Sora, sans-serif; } .stat span { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  button { font: 700 14px "DM Sans", sans-serif; border: 0; border-radius: 20px; padding: 8px 14px; cursor: pointer; }
+  .ok { background: var(--green); color: #fff; } .no { background: #fff; color: var(--ink); border: 1px solid var(--ink); } .link { background: none; color: var(--green); padding: 0; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--mint); color: var(--green); }
+  .pill.held { background: #F2E3C4; color: #6B4E12; } .pill.pending { background: #F6D9CE; color: #8A3412; }
+  form { display: grid; gap: 12px; max-width: 360px; margin: 64px auto; }
+  input { font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+  .muted { color: var(--muted); } .err { color: var(--terra); } .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header><h1>Kodu admin</h1><span id="who" class="muted"></span></header>
+<div id="app"></div>
+<script src="vendor/supabase-js-2.49.4.js"></script>
+<script src="src/config.js"></script>
+<script>
+const cfg = window.KODU_CONFIG;
+const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+const app = document.getElementById("app");
+const eur = (n) => "€" + Number(n || 0).toFixed(2);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function loginView(msg) {
+  app.innerHTML = `<form id="f"><h2>Admin log in</h2><p class="muted">Only accounts with the admin role can use this page.</p>
+    <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
+    <button class="ok" type="submit">Log in</button><p class="err">${esc(msg || "")}</p></form>`;
+  document.getElementById("f").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const { error } = await sb.auth.signInWithPassword({ email: f.email.value, password: f.password.value });
+    if (error) return loginView(error.message);
+    start();
+  };
+}
+
+async function start() {
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) return loginView();
+  const { data: me } = await sb.rpc("my_profile");
+  const profile = me && me[0];
+  if (!profile || profile.role !== "admin") {
+    await sb.auth.signOut();
+    return loginView("This account is not an admin. Ask the project owner to give it the admin role.");
+  }
+  document.getElementById("who").innerHTML = esc(profile.full_name) + ` · <button class="link" id="out">Log out</button>`;
+  document.getElementById("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  render();
+}
+
+async function render() {
+  app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
+  const [pending, jobs, pays, provCount] = await Promise.all([
+    sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
+    sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(20),
+    sb.from("payments").select("amount, kodu_fee, status"),
+    sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
+  ]);
+  const p = pays.data || [];
+  const sum = (st, f) => p.filter((x) => x.status === st).reduce((a, x) => a + Number(x[f]), 0);
+  app.innerHTML = `<main>
+    <div class="stats">
+      <div class="card stat"><b>${provCount.count ?? "–"}</b><span>Verified providers</span></div>
+      <div class="card stat"><b>${(pending.data || []).filter((x) => x.verification_status === "pending").length}</b><span>Waiting for approval</span></div>
+      <div class="card stat"><b>${eur(sum("held", "amount"))}</b><span>Held in escrow now</span></div>
+      <div class="card stat"><b>${eur(sum("released", "kodu_fee"))}</b><span>Kodu fees earned</span></div>
+    </div>
+    <section class="card"><h2>Providers to check</h2>${providersTable(pending.data || [])}</section>
+    <section class="card"><h2>Latest jobs</h2>${jobsTable(jobs.data || [])}</section>
+  </main>`;
+  app.querySelectorAll("[data-verify]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await sb.rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" });
+    if (error) { alertBox(error.message); b.disabled = false; return; }
+    render();
+  });
+  app.querySelectorAll("[data-doc]").forEach((b) => b.onclick = async () => {
+    const { data, error } = await sb.storage.from("provider-docs").createSignedUrl(b.dataset.doc, 600);
+    if (error) return alertBox(error.message);
+    window.open(data.signedUrl, "_blank", "noopener");
+  });
+}
+
+function providersTable(rows) {
+  if (!rows.length) return `<p class="muted">No providers waiting. New providers appear here after they register in the app.</p>`;
+  return `<table><tr><th>Provider</th><th class="hide-sm">Area</th><th>Menu</th><th>Documents</th><th>Status</th><th></th></tr>` + rows.map((r) => `
+    <tr><td><b>${esc(r.business_name)}</b><br><span class="muted">${esc(r.users.full_name)}${r.hourly_rate ? " · " + eur(r.hourly_rate) + "/h" : ""}</span></td>
+    <td class="hide-sm">${esc([r.users.district, r.users.city].filter(Boolean).join(", "))}</td>
+    <td>${(r.services || []).length} items</td>
+    <td>${(r.verification_documents || []).map((d) => d.file_path ? `<button class="link" data-doc="${esc(d.file_path)}">${esc(d.doc_type)}</button>` : esc(d.doc_type)).join("<br>") || '<span class="muted">none uploaded</span>'}</td>
+    <td><span class="pill pending">${esc(r.verification_status)}</span></td>
+    <td><div class="row"><button class="ok" data-verify="${r.user_id}" data-ok="1">Approve</button><button class="no" data-verify="${r.user_id}" data-ok="0">Reject</button></div></td></tr>`).join("") + `</table>`;
+}
+
+function jobsTable(rows) {
+  if (!rows.length) return `<p class="muted">No jobs yet.</p>`;
+  return `<table><tr><th>Job</th><th>Expat</th><th class="hide-sm">Provider</th><th>Status</th></tr>` + rows.map((j) => `
+    <tr><td>${esc(j.title)}<br><span class="muted">${new Date(j.created_at).toLocaleDateString("en-GB")} · ${esc(j.district)}</span></td>
+    <td>${esc(j.expat && j.expat.full_name)}</td><td class="hide-sm">${esc(j.provider ? j.provider.business_name : "open request")}</td>
+    <td><span class="pill ${j.status === "booked" ? "held" : ""}">${esc(j.status)}</span></td></tr>`).join("") + `</table>`;
+}
+
+function alertBox(msg) {
+  const d = document.createElement("p"); d.className = "err"; d.textContent = msg; app.prepend(d); setTimeout(() => d.remove(), 5000);
+}
+
+start();
+</script>
+</body>
+</html>

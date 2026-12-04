@@ -149,7 +149,7 @@
 
     // ---------- Payments (escrow) ----------
     /** Returns { client_secret, amount, kodu_fee }; confirm it with Stripe.js Payment Element */
-    startPayment: guard((jobId) => fn("create-payment", { job_id: jobId })),
+    startPayment: guard((jobId, amount) => fn("create-payment", { job_id: jobId, amount })),
     confirmJobDone: guard((jobId) => fn("release-payment", { job_id: jobId })),
     payStripe: async (clientSecret, elementsMountSelector) => {
       if (!cfg.stripePublishableKey || !window.Stripe) return { error: { message: "Stripe not configured" } };

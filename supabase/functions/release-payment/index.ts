@@ -3,21 +3,29 @@
 import Stripe from "npm:stripe@17";
 import { adminClient, cents, cors, currentProfile, json, notify } from "../_shared/clients.ts";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!);
+// Test payments (made without Stripe, no payment intent) are released without a bank transfer.
+const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY");
+const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
 
 async function release(db: ReturnType<typeof adminClient>, jobId: number) {
   const { data: job } = await db.from("jobs").select("id, title, provider_id, status").eq("id", jobId).single();
   if (!job || job.status === "disputed") return { error: "Job is disputed or missing" };
   const { data: prov } = await db.from("provider_profiles").select("stripe_account_id").eq("user_id", job.provider_id).single();
-  if (!prov?.stripe_account_id) return { error: "Provider has not set up payouts yet" };
-  const { data: held } = await db.from("payments").select("id, amount, kodu_fee").eq("job_id", jobId).eq("status", "held");
+  const { data: held } = await db.from("payments").select("id, amount, kodu_fee, stripe_payment_intent").eq("job_id", jobId).eq("status", "held");
+  if (!held?.length) return { error: "Nothing is held for this job yet" };
+  const needsTransfer = held.some((p) => p.stripe_payment_intent);
+  if (needsTransfer && (!stripe || !prov?.stripe_account_id)) return { error: "Provider has not set up payouts yet" };
   let total = 0;
-  for (const p of held ?? []) {
+  for (const p of held) {
     const payout = Number(p.amount) - Number(p.kodu_fee);
-    const transfer = await stripe.transfers.create({
-      amount: cents(payout), currency: "eur", destination: prov.stripe_account_id, transfer_group: `job_${jobId}`,
-    });
-    await db.from("payments").update({ status: "released", released_at: new Date().toISOString(), stripe_transfer: transfer.id }).eq("id", p.id);
+    let transferId: string | null = null;
+    if (p.stripe_payment_intent) {
+      const transfer = await stripe!.transfers.create({
+        amount: cents(payout), currency: "eur", destination: prov!.stripe_account_id, transfer_group: `job_${jobId}`,
+      });
+      transferId = transfer.id;
+    }
+    await db.from("payments").update({ status: "released", released_at: new Date().toISOString(), stripe_transfer: transferId }).eq("id", p.id);
     total += payout;
   }
   await db.from("jobs").update({ status: "done" }).eq("id", jobId);

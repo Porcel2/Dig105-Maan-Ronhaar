@@ -1644,7 +1644,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
 
     // ---------- Payments (escrow) ----------
     /** Returns { client_secret, amount, kodu_fee }; confirm it with Stripe.js Payment Element */
-    startPayment: guard((jobId) => fn("create-payment", { job_id: jobId })),
+    startPayment: guard((jobId, amount) => fn("create-payment", { job_id: jobId, amount })),
     confirmJobDone: guard((jobId) => fn("release-payment", { job_id: jobId })),
     payStripe: async (clientSecret, elementsMountSelector) => {
       if (!cfg.stripePublishableKey || !window.Stripe) return { error: { message: "Stripe not configured" } };
@@ -1704,7 +1704,10 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
  *   chat        messages on a saved job go through the send-message function (DeepL
  *               translation) and replies arrive live
  *   providers   a signed in provider sees real requests for them and open requests,
- *               and quotes they send are saved
+ *               and quotes and change orders they send are saved
+ *   payments    paying puts the money in escrow (create-payment; a test payment while
+ *               Stripe is not connected), confirming the job releases it, reviews are saved,
+ *               and approving a change order tops up the escrow
  * Without a backend nothing here runs and the prototype stays in demo mode.
  */
 (function () {
@@ -1919,6 +1922,9 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
   function watch(type) {
     window.addEventListener(type, (e) => {
       const t = e.target, act = t.closest && t.closest("[data-act]") ? t.closest("[data-act]").dataset.act : null;
+      const sv = t.closest && t.closest("[data-sv]") ? t.closest("[data-sv]").dataset.sv : null;
+      const ta = document.querySelector("textarea[name=rvtext]");
+      const review = { stars: S.rv && S.rv.stars, text: ta ? ta.value.trim() : "" };
       const form = type === "submit" ? t.dataset.form : null;
       const was = { loggedIn: S.loggedIn, jobs: (S.jobs2 || []).length, view: S.view, pview: S.pview, preqId: S.preqId };
       tick(async () => {
@@ -1945,6 +1951,46 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
             const labour = j.fixed ? Number(j.fixed) : (Number(S.rate) || 40) * (j.hours || 1);
             const { error } = await api.sendQuote(j.dbJob, Math.round(labour * 100) / 100, Number(j.materials) || 0);
             if (error) toast(error.message, "err"); else toast("Quote saved to Kodu");
+          }
+        }
+        // Pay into escrow
+        if (act === "payNow" && me) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId && !j.dbPaid) {
+            const { data, error } = await api.startPayment(j.dbId, quote(j).total);
+            if (error) toast(error.message, "err");
+            else if (data && data.test_mode) { j.dbPaid = data.amount; save(); toast(money(data.amount) + " held by Kodu · test payment, no card charged"); }
+            else if (data && data.client_secret) { j.dbPaid = data.amount; save(); toast("Stripe payment started"); }
+          }
+        }
+        // Job done: release the money
+        if (act === "confirmDone" && me) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId) { const { error } = await api.confirmJobDone(j.dbId); if (error) toast(error.message, "err"); }
+        }
+        // Review
+        if (act === "sendReview" && me && review.stars) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId) { const { error } = await api.leaveReview(j.dbId, review.stars, review.text || null); if (error) err("review", error); }
+        }
+        // Provider sends a change order
+        if (sv === "cosend" && me) {
+          const j = S.pjobs.find((x) => x.id === was.preqId);
+          if (j && j.dbJob && j.co && !j.co.dbId) {
+            const { data, error } = await api.proposeChangeOrder(j.dbJob, j.co.reason, j.co.amt);
+            if (error) toast(error.message, "err"); else { j.co.dbId = data.id; save(); }
+          }
+        }
+        // Expat answers a change order
+        if ((sv === "coapprove" || sv === "codecline") && me) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId) {
+            const { data: pending } = await sb.from("change_orders").select("id").eq("job_id", j.dbId).eq("status", "pending");
+            for (const co of pending || []) await api.answerChangeOrder(co.id, sv === "coapprove");
+            if (sv === "coapprove" && j.dbPaid) {
+              const { data } = await api.startPayment(j.dbId, j.dbPaid);
+              if (data && data.amount) toast(money(data.amount) + " added to escrow");
+            }
           }
         }
         // Log out everywhere

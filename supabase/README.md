@@ -51,3 +51,11 @@ A badge in the bottom left corner shows *Live* and who is signed in. Payments st
 * **Stripe test keys**: `STRIPE_SECRET_KEY` secret, the `pk_test_` key in `prototype/src/config.js`, then the webhook from step 6
 * **Auth settings**: *Authentication > URL Configuration*: Site URL `https://kodu-neon.vercel.app`. For quick demos turn off *Confirm email* under *Authentication > Providers > Email*, so new accounts can log in straight away
 * **Admin**: after signing up, make your account admin (step 3) to approve provider documents
+
+## Admin page
+
+`https://kodu-neon.vercel.app/admin.html` lets an admin approve or reject new providers (they only appear in search once approved), open their uploaded documents, and see escrow totals and the latest jobs. Only accounts whose role is `admin` can use it; everyone else is logged straight out.
+
+## Payments without Stripe (test mode)
+
+Until `STRIPE_SECRET_KEY` is set, `create-payment` records a held test payment instead of charging a card, and `release-payment` releases it without a bank transfer. The app shows "test payment, no card charged". Once the key is added, both switch to real Stripe test payments automatically.
