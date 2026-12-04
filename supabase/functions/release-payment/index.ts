@@ -1,5 +1,6 @@
 // POST { job_id } -> the expat confirms the job is done; held money goes to the provider minus Kodu's fee.
-// Also run on a schedule with { auto: true } and the service key: releases jobs 72 h after the visit with no dispute.
+// Also run every hour by the database scheduler with { auto: true } and its x-cron-secret header
+// (checked against a secret kept in the database vault): releases jobs 72 h after the visit with no dispute.
 import Stripe from "npm:stripe@17";
 import { adminClient, cents, cors, currentProfile, json, notify } from "../_shared/clients.ts";
 
@@ -9,7 +10,7 @@ const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
 
 async function release(db: ReturnType<typeof adminClient>, jobId: number) {
   const { data: job } = await db.from("jobs").select("id, title, provider_id, status").eq("id", jobId).single();
-  if (!job || job.status === "disputed") return { error: "Job is disputed or missing" };
+  if (!job || ["disputed", "cancelled"].includes(job.status)) return { error: "Job is disputed, cancelled or missing" };
   const { data: prov } = await db.from("provider_profiles").select("stripe_account_id").eq("user_id", job.provider_id).single();
   const { data: held } = await db.from("payments").select("id, amount, kodu_fee, stripe_payment_intent").eq("job_id", jobId).eq("status", "held");
   if (!held?.length) return { error: "Nothing is held for this job yet" };
@@ -39,12 +40,17 @@ Deno.serve(async (req) => {
   const db = adminClient();
   const body = await req.json().catch(() => ({}));
 
-  // Scheduled run: only with the service key
-  if (body.auto && req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) {
+  // Scheduled run: only from the database scheduler (or with the service key)
+  const cronToken = req.headers.get("x-cron-secret");
+  const fromScheduler = cronToken ? (await db.rpc("cron_secret_ok", { token: cronToken })).data === true : false;
+  if (body.auto && (fromScheduler || req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`)) {
     const cutoff = new Date(Date.now() - 72 * 3600 * 1000).toISOString();
     const { data: jobs } = await db.from("jobs").select("id").eq("status", "booked").lt("scheduled_for", cutoff);
     const results = [];
-    for (const j of jobs ?? []) results.push({ job: j.id, ...(await release(db, j.id)) });
+    for (const j of jobs ?? []) {
+      const { data: held } = await db.from("payments").select("id").eq("job_id", j.id).eq("status", "held").limit(1);
+      if (held?.length) results.push({ job: j.id, ...(await release(db, j.id)) });
+    }
     return json({ results });
   }
 

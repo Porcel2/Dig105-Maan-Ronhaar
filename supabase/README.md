@@ -59,3 +59,11 @@ A badge in the bottom left corner shows *Live* and who is signed in. Payments st
 ## Payments without Stripe (test mode)
 
 Until `STRIPE_SECRET_KEY` is set, `create-payment` records a held test payment instead of charging a card, and `release-payment` releases it without a bank transfer. The app shows "test payment, no card charged". Once the key is added, both switch to real Stripe test payments automatically.
+
+## Automatic release after 72 hours
+
+A database scheduler (`pg_cron`, job `kodu-auto-release`, every hour at minute 7) calls `release-payment` with `{ "auto": true }`. Jobs whose visit was more than 72 hours ago, with money held and no problem reported, are paid out. The call carries a random token kept in the database vault (`kodu_cron_secret`) and checked by `cron_secret_ok`, which only the server can run. Reporting a problem marks the job `disputed`, and cancelled or disputed jobs are never released.
+
+## Photos and documents
+
+In live mode the photo buttons open a real file picker. ID and licence photos go to the private `provider-docs` bucket (in the provider's own folder) and show up on the admin page; request photos, problem report photos and after photos go to the job's folder in `job-photos`. Files picked during registration are uploaded once the account exists.

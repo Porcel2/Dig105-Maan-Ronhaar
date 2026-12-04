@@ -14,6 +14,9 @@
   const guard = (fn) => (live ? fn : notLive);
   const fn = (name, body) => sb.functions.invoke(name, { body });
 
+  /** Storage keys only allow plain characters: "Foto lõpp (1).jpg" -> "Foto_lopp_1_.jpg" */
+  const safeName = (file) => ((file && file.name) || "photo").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "_").slice(-60);
+
   const api = {
     live,
     client: sb,
@@ -86,7 +89,7 @@
     deleteMenuItem: guard((id) => sb.from("services").delete().eq("id", id)),
     uploadDocument: guard(async (docType, file) => {
       const { data: me } = await api.me();
-      const path = `${me.id}/${docType}-${Date.now()}-${file.name}`;
+      const path = `${me.id}/${docType}-${Date.now()}-${safeName(file)}`;
       const up = await sb.storage.from("provider-docs").upload(path, file);
       if (up.error) return up;
       return sb.from("verification_documents").insert({ provider_id: me.id, doc_type: docType, file_path: path }).select().single();
@@ -132,7 +135,7 @@
     }),
     answerChangeOrder: guard((id, approve) =>
       sb.from("change_orders").update({ status: approve ? "approved" : "declined" }).eq("id", id).select().single()),
-    uploadJobPhoto: guard((jobId, file) => sb.storage.from("job-photos").upload(`${jobId}/${Date.now()}-${file.name}`, file)),
+    uploadJobPhoto: guard((jobId, file) => sb.storage.from("job-photos").upload(`${jobId}/${Date.now()}-${safeName(file)}`, file)),
     photoUrl: guard((path) => sb.storage.from("job-photos").createSignedUrl(path, 3600)),
 
     // ---------- Chat ----------

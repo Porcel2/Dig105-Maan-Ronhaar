@@ -13,6 +13,11 @@
  *   payments    paying puts the money in escrow (create-payment; a test payment while
  *               Stripe is not connected), confirming the job releases it, reviews are saved,
  *               and approving a change order tops up the escrow
+ *   problems    reporting a problem marks the job disputed (the money stays held) and tells
+ *               the provider in the chat; cancelling is saved too
+ *   files       photo and document buttons open a real file picker: ID and licence photos go
+ *               to private provider storage for the admin check, request photos, problem
+ *               report photos and after photos go to the job's private folder
  * Without a backend nothing here runs and the prototype stays in demo mode.
  */
 (function () {
@@ -154,7 +159,9 @@
     if (error) return err("request", error);
     j.dbId = data.id; save();
     listen(data.id, () => S.chats[j.pid], j.pid);
-    toast("Request saved to your Kodu account");
+    const photos = waiting.request.splice(0);
+    if (photos.length && await uploadToJob(data.id, photos)) toast("Request and " + photos.length + " photo" + (photos.length > 1 ? "s" : "") + " saved");
+    else toast("Request saved to your Kodu account");
   }
 
   /** Live messages from the other person on a saved job */
@@ -205,6 +212,75 @@
     save(); rerender();
   }
 
+  // ---------- photos and documents ----------
+  // The screens only tick a photo button. In live mode the button first asks for a real file;
+  // files chosen before the account or the job exists wait here and are uploaded afterwards.
+  const DOC_TYPE = { Front: "id_card", Back: "id_card", Selfie: "id_card", Licence: "trade_licence" };
+  const waiting = { docs: [], request: [] };
+  const picker = Object.assign(document.createElement("input"), { type: "file", accept: "image/*,application/pdf" });
+  picker.style.display = "none";
+  document.body.appendChild(picker);
+  let replaying = false;
+
+  function pickFile() {
+    return new Promise((resolve) => {
+      picker.value = "";
+      picker.onchange = () => resolve(picker.files[0] || null);
+      picker.oncancel = () => resolve(null);
+      picker.click();
+    });
+  }
+
+  async function uploadWaiting() {
+    if (!me) return;
+    if (me.role === "provider" && waiting.docs.length) {
+      const prof = await sb.from("provider_profiles").select("user_id").eq("user_id", me.id).maybeSingle();
+      if (!prof.data) return; // profile is created by syncProfile; try again after it
+      while (waiting.docs.length) {
+        const [type, file] = waiting.docs[0];
+        const { error } = await api.uploadDocument(type, file);
+        if (error) { err("document", error); return; }
+        waiting.docs.shift();
+      }
+      toast("Documents sent to Kodu for checking");
+    }
+  }
+
+  async function uploadToJob(jobId, files) {
+    for (const f of files) {
+      const { error } = await api.uploadJobPhoto(jobId, f);
+      if (error) { err("photo", error); return false; }
+    }
+    return true;
+  }
+
+  window.addEventListener("click", (e) => {
+    if (replaying) return;
+    const el = e.target.closest && e.target.closest("[data-doc],[data-dphoto],[data-dp],[data-fin]");
+    if (!el) return;
+    if (!me && (S.loggedIn || isSample(S.email))) return; // demo session: keep the pretend photos
+    e.preventDefault(); e.stopImmediatePropagation();
+    pickFile().then(async (file) => {
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) { toast("Files can be up to 10 MB", "err"); return; }
+      const d = el.dataset;
+      // let the screen tick the button as before (find it again in case the screen redrew)
+      const key = ["doc", "dphoto", "dp", "fin"].find((k) => d[k] !== undefined);
+      const attr = "data-" + key, now = document.querySelector(`[${attr}="${CSS.escape(d[key])}"]`) || el;
+      replaying = true; now.click(); replaying = false;
+      if (d.doc) { waiting.docs.push([DOC_TYPE[d.doc] || "id_card", file]); await uploadWaiting(); }
+      if (d.dphoto) waiting.request.push(file);
+      if (d.dp) {
+        const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+        if (j && j.dbId && await uploadToJob(j.dbId, [file])) toast("Photo saved with your report");
+      }
+      if (d.fin) {
+        const j = S.pjobs.find((x) => x.id === S.preqId);
+        if (j && j.dbJob && await uploadToJob(j.dbJob, [file])) toast(d.fin + " photo saved to the job");
+      }
+    });
+  }, true);
+
   // ---------- hooks on the existing screens ----------
   // Log in: check the real account before the demo handler runs
   window.addEventListener("submit", async (e) => {
@@ -231,10 +307,11 @@
       const ta = document.querySelector("textarea[name=rvtext]");
       const review = { stars: S.rv && S.rv.stars, text: ta ? ta.value.trim() : "" };
       const form = type === "submit" ? t.dataset.form : null;
+      const dspText = (document.querySelector("textarea[name=dtext]") || {}).value || (S.dsp && S.dsp.t) || "";
       const was = { loggedIn: S.loggedIn, jobs: (S.jobs2 || []).length, view: S.view, pview: S.pview, preqId: S.preqId };
       tick(async () => {
         // Registration finished in this tab: create the real account
-        if (!was.loggedIn && S.loggedIn && !me) await createAccount();
+        if (!was.loggedIn && S.loggedIn && !me) { await createAccount(); await uploadWaiting(); }
         // Request or instant booking
         if (act === "sendRequest" && (S.jobs2 || []).length > was.jobs) await saveJob(S.jobs2.find((x) => x.id === S.jobId));
         // Expat chat message
@@ -298,6 +375,23 @@
             }
           }
         }
+        // Problem report: freeze the escrow and tell the provider in the chat
+        if (act === "sendDispute" && me) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId && j.status === "disputed") {
+            const { error } = await sb.from("jobs").update({ status: "disputed" }).eq("id", j.dbId);
+            if (error) toast(error.message, "err");
+            else await sendLive(j.dbId, "Problem reported: " + (j.dispute || "job not finished") + (dspText.trim() ? ". " + dspText.trim() : ""));
+          }
+        }
+        // Cancelled request or booking
+        if (act === "cancel" && me) {
+          const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+          if (j && j.dbId && j.status === "cancelled") {
+            const { error } = await sb.from("jobs").update({ status: "cancelled" }).eq("id", j.dbId);
+            if (error) toast(error.message, "err");
+          }
+        }
         // Log out everywhere
         if (act === "logout" && me) { await api.signOut(); me = null; state.me = null; badge(); }
       });
@@ -320,7 +414,7 @@
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
         await loadProviderJobs();
       }
-      api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); } });
+      api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); await uploadWaiting(); } });
       rerender();
     } catch (e) { err("start", e); }
   })();
