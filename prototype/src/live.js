@@ -15,6 +15,9 @@
  *               and approving a change order tops up the escrow
  *   problems    reporting a problem marks the job disputed (the money stays held) and tells
  *               the provider in the chat; cancelling is saved too
+ *   sync        an expat's jobs, real quotes and chat history load on any device; both sides
+ *               check for news every 30 seconds; registered providers get no scripted replies
+ *   passwords   "Forgot password?" sends a real reset email
  *   files       photo and document buttons open a real file picker: ID and licence photos go
  *               to private provider storage for the admin check, request photos, problem
  *               report photos and after photos go to the job's private folder
@@ -30,6 +33,10 @@
   const TRADE = { Plumbing: "Plumber", Electrical: "Electrician", Painting: "Painter", Cleaning: "Cleaner", Handyman: "Handyman", Moving: "Mover" };
   const SAMPLE_EMAILS = Object.values(SAMPLE).map((x) => (x.email || "").toLowerCase()).filter(Boolean);
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  // Text written by other people is shown by screens that insert HTML directly, so anything
+  // from the database is made markup free on the way in: < > and " are swapped for look alikes.
+  const clean = (v) => (typeof v === "string" ? v.replace(/</g, "\u2039").replace(/>/g, "\u203a").replace(/"/g, "\u201d") : v);
 
   let me = null;
   const cats = {}, catName = {};
@@ -81,17 +88,17 @@
       if (p) { p.dbId = r.user_id; return; }
       // A provider who registered in the live app: build a card for them
       const cat = catName[(r.services[0] || {}).category_id] || "Handyman";
-      const name = r.users.full_name;
+      const name = clean(r.users.full_name) || "Kodu provider";
       const prices = r.services.map((s) => Number(s.fixed_price));
       P.push({
         id: "u" + r.user_id, dbId: r.user_id, name,
         ini: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
-        bg: "#BFE3D6", trade: TRADE[cat] || cat, cat, city: r.users.city || "Tallinn", area: r.users.district || r.users.city || "Tallinn",
+        bg: "#BFE3D6", trade: TRADE[cat] || cat, cat, city: clean(r.users.city) || "Tallinn", area: clean(r.users.district || r.users.city) || "Tallinn",
         pricing: r.pricing || "hour", jobPrice: prices.length ? Math.min(...prices) : 50,
         langs: (r.users.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]),
         badges: r.badges && r.badges.length ? r.badges : ["Verified ID"], rate: Number(r.hourly_rate) || 40,
         rating: Number(r.avg_rating) || 0, reviews: r.review_count || 0, rel: r.profile_score || 80, reply: r.reply_time || "1 h",
-        bio: r.bio || r.business_name, tags: r.services.map((s) => s.title).slice(0, 5), revs: [],
+        bio: clean(r.bio || r.business_name), tags: r.services.map((s) => clean(s.title)).slice(0, 5), revs: [],
         slots: { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
       });
     });
@@ -172,7 +179,7 @@
       if (me && m.sender_id === me.id) return;
       const c = chatOf();
       if (!c) return;
-      c.msgs.push({ text: m.translated_text, orig: m.original_text, when: "now" });
+      c.msgs.push({ text: clean(m.translated_text), orig: clean(m.original_text), when: "now", dbMsg: m.id });
       c.t = Date.now(); c.unread = (c.unread || 0) + 1; save();
       if ((route === "chat" && S.view === viewKey) || (route === "pchat" && S.pview === viewKey)) rerender();
       toast("New message");
@@ -198,18 +205,87 @@
       const eid = "dbe" + r.expat_id, u = r.users || {};
       if (!EXPATS.some((e) => e.id === eid)) {
         const langs = (u.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]);
-        EXPATS.push({ id: eid, name: u.full_name || "Kodu customer", ini: (u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
-          lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: r.district || u.district || "Tallinn", since: "new", addr: r.district || "", code: "", floor: "" });
+        EXPATS.push({ id: eid, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+          lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: clean(r.district || u.district) || "Tallinn", since: "new", addr: clean(r.district) || "", code: "", floor: "" });
       }
       const when = r.scheduled_for ? new Date(r.scheduled_for) : nextDate("Thu", "10:00");
-      S.pjobs.unshift({ id, dbJob: r.id, eid, title: r.title, desc: r.description || "", photos: 0, day: DAYS[when.getDay()],
+      S.pjobs.unshift({ id, dbJob: r.id, eid, title: clean(r.title), desc: clean(r.description) || "", photos: 0, day: DAYS[when.getDay()],
         slot: String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0"), date: when.getDate(),
         status: r.status === "booked" ? "paid" : r.status === "quoted" ? "quoted" : "new", urgency: "This week", hours: 1.5,
         materials: 0, matDesc: "", ago: "just now", live: true });
       if (S.pchats && !S.pchats[eid]) S.pchats[eid] = { eid, t: Date.now(), unread: 0, msgs: [{ sys: true, text: "Request from the live app · translated automatically" }] };
       if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
     });
+    for (const r of data) if (r.provider_id === me.id) await loadHistory(r.id, S.pchats && S.pchats["dbe" + r.expat_id]);
     save(); rerender();
+  }
+
+  // ---------- real providers: no scripted replies ----------
+  // Providers who registered in the live app ("u" ids) are real people: their replies and quotes
+  // come from the database, so the prototype's scripted reply is switched off for them.
+  const isRealProvider = (pid) => String(pid || "").startsWith("u");
+  if (typeof window.providerReplies === "function") {
+    const scripted = window.providerReplies;
+    window.providerReplies = function (pid) { if (isRealProvider(pid)) return; return scripted(pid); };
+  }
+
+  // ---------- expat: jobs, quotes and chat history from the database ----------
+  const STATUS_FROM_DB = { requested: "requested", quoted: "quoted", booked: "paid", in_progress: "paid", done: "done", cancelled: "cancelled", disputed: "disputed" };
+  const whenOf = (iso) => { const d = iso ? new Date(iso) : new Date(); return { day: DAYS[d.getDay()], slot: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") }; };
+  const loadedHistory = new Set();
+
+  async function loadHistory(jobId, chat) {
+    if (loadedHistory.has(jobId) || !chat) return;
+    loadedHistory.add(jobId);
+    const { data } = await api.messages(jobId);
+    if (!data || !data.length) return;
+    const known = new Set(chat.msgs.filter((m) => m.dbMsg).map((m) => m.dbMsg));
+    const fresh = data.filter((m) => !known.has(m.id));
+    // Messages typed in this browser are already shown; only add what came from elsewhere
+    if (chat.msgs.some((m) => m.me && !m.dbMsg)) { fresh.filter((m) => m.sender_id !== me.id).forEach((m) => chat.msgs.push({ text: clean(m.translated_text), orig: clean(m.original_text), when: "earlier", dbMsg: m.id })); }
+    else fresh.forEach((m) => chat.msgs.push(m.sender_id === me.id ? { me: true, text: clean(m.original_text), when: "earlier", dbMsg: m.id } : { text: clean(m.translated_text), orig: clean(m.original_text), when: "earlier", dbMsg: m.id }));
+    chat.t = Date.now();
+  }
+
+  async function syncExpatJobs() {
+    if (!me || me.role !== "expat") return;
+    const { data, error } = await api.myJobs();
+    if (error) return err("my jobs", error);
+    if (typeof ensure === "function") ensure();
+    let changed = false;
+    for (const r of data) {
+      const p = P.find((x) => x.dbId === r.provider_id);
+      if (!p) continue;
+      let j = (S.jobs2 || []).find((x) => x.dbId === r.id);
+      const quote = (r.quotes || []).find((q) => q.status === "accepted") || (r.quotes || []).find((q) => q.status === "sent");
+      const held = (r.payments || []).filter((x) => ["held", "released"].includes(x.status)).reduce((a, x) => a + Number(x.amount), 0);
+      if (!j) {
+        const w = whenOf(r.scheduled_for);
+        j = { id: "dbj" + r.id, dbId: r.id, pid: p.id, title: clean(r.title), desc: clean(r.description) || "", urgency: "This week", photos: 0, day: w.day, slot: w.slot,
+              status: STATUS_FROM_DB[r.status] || "requested", hours: 1.5, materials: 0, matDesc: "", rated: (r.reviews || []).length > 0 };
+        if (quote) { j.fixed = Number(quote.labour_price); j.materials = Number(quote.materials_deposit) || 0; j.matDesc = j.materials ? "materials" : "none"; j.deposit = j.materials > 0; }
+        if (quote && j.status === "quoted") j.status = "requested"; // let the quote below show its card
+        if (r.services) j.fixed = Number(r.services.fixed_price);
+        if (held) j.dbPaid = held;
+        S.jobs2.push(j); changed = true;
+        if (!S.chats[p.id]) S.chats[p.id] = { pid: p.id, t: Date.now(), unread: 0, msgs: [{ sys: true, text: `Chat with ${p.name.split(" ")[0]} · translated automatically` }] };
+      }
+      // A real quote arrived: show it with the provider's own price
+      if (quote && j.status === "requested") {
+        j.status = "quoted"; j.fixed = Number(quote.labour_price); j.materials = Number(quote.materials_deposit) || 0;
+        j.matDesc = j.materials ? "materials" : "none"; j.deposit = j.materials > 0; j.dbQuote = quote.id;
+        const c = S.chats[p.id];
+        if (c && !c.msgs.some((m) => m.quote === j.id)) { c.msgs.push({ quote: j.id, when: "now" }); c.unread = (c.unread || 0) + 1; c.t = Date.now(); }
+        toast(p.name.split(" ")[0] + " sent a quote"); changed = true;
+      }
+      if (quote) j.dbQuote = quote.id;
+      // Server side moves the screen cannot know about (released automatically, cancelled elsewhere)
+      if (r.status === "done" && j.status === "paid") { j.status = "done"; changed = true; }
+      if (r.status === "cancelled" && j.status !== "cancelled") { j.status = "cancelled"; changed = true; }
+      await loadHistory(r.id, S.chats[p.id]);
+      listen(r.id, () => S.chats[p.id], p.id);
+    }
+    if (changed) { save(); rerender(); }
   }
 
   // ---------- photos and documents ----------
@@ -293,10 +369,10 @@
     const { error } = await api.signIn(S.email.trim(), S.password);
     if (error) { toast(error.message, "err"); return; }
     await refreshMe();
-    if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = me.full_name; }
+    if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); }
     S.loggedIn = true; save(); toast("Logged in as " + S.email);
     go(S.role === "provider" ? "phome" : "ehome");
-    await syncProfile(); await loadProviderJobs();
+    await syncProfile(); await loadProviderJobs(); await syncExpatJobs();
   }, true);
 
   // Watch the other actions: let the prototype run, then mirror the result
@@ -332,13 +408,20 @@
           if (j && j.dbJob) {
             const labour = j.fixed ? Number(j.fixed) : (Number(S.rate) || 40) * (j.hours || 1);
             const { error } = await api.sendQuote(j.dbJob, Math.round(labour * 100) / 100, Number(j.materials) || 0);
-            if (error) toast(error.message, "err"); else toast("Quote saved to Kodu");
+            if (error) toast(error.message, "err");
+            else {
+              const mats = Number(j.materials) || 0, total = Math.round((labour + mats) * 1.1 * 100) / 100;
+              await sendLive(j.dbJob, `Quote: ${money(labour)} labour${mats ? " + " + money(mats) + " materials" : ""}. Total with Kodu fee ${money(total)}, held safely until the job is done.`);
+              toast("Quote sent");
+            }
           }
         }
         // Pay into escrow
         if (act === "payNow" && me) {
           const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
           if (j && j.dbId && !j.dbPaid) {
+            const { data: sent } = await sb.from("quotes").select("id, job_id, provider_id").eq("job_id", j.dbId).eq("status", "sent").order("sent_at", { ascending: false }).limit(1);
+            if (sent && sent[0]) { const acc = await api.acceptQuote(sent[0]); if (acc.error) { toast(acc.error.message, "err"); return; } }
             const { data, error } = await api.startPayment(j.dbId, quote(j).total);
             if (error) toast(error.message, "err");
             else if (data && data.test_mode) { j.dbPaid = data.amount; save(); toast(money(data.amount) + " held by Kodu · test payment, no card charged"); }
@@ -400,6 +483,36 @@
   watch("click");
   watch("submit");
 
+  // Forgot password: real reset email (not for the sample accounts)
+  window.addEventListener("click", async (e) => {
+    const el = e.target.closest && e.target.closest('[data-act="forgot"]');
+    if (!el) return;
+    const f = document.querySelector("form[data-form=login]");
+    if (f) readForm(f);
+    const email = (S.email || "").trim();
+    if (!email || isSample(email)) return; // demo behaviour
+    e.preventDefault(); e.stopImmediatePropagation();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    toast(error ? error.message : "Reset link sent to " + email, error ? "err" : undefined);
+  }, true);
+
+  // Coming back from the reset email: choose a new password
+  sb.auth.onAuthStateChange(async (event) => {
+    if (event !== "PASSWORD_RECOVERY") return;
+    setTimeout(async () => {
+      const pw = window.prompt("Choose a new Kodu password (at least 8 characters)");
+      if (!pw || pw.length < 8) { toast("Password not changed", "err"); return; }
+      const { error } = await sb.auth.updateUser({ password: pw });
+      toast(error ? error.message : "Password changed, you are logged in", error ? "err" : undefined);
+    }, 300);
+  });
+
+  // Check for news every 30 seconds while the page is open
+  setInterval(() => {
+    if (!me || document.hidden) return;
+    (me.role === "provider" ? loadProviderJobs() : syncExpatJobs()).catch((e) => err("sync", e));
+  }, 30000);
+
   // ---------- start ----------
   (async () => {
     badge();
@@ -409,10 +522,10 @@
       const { data } = await sb.auth.getSession();
       if (data.session) {
         await refreshMe();
-        if (me && !S.loggedIn) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = me.full_name; S.email = me.email; save(); }
+        if (me && !S.loggedIn) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
         await syncProfile();
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
-        await loadProviderJobs();
+        await loadProviderJobs(); await syncExpatJobs();
       }
       api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); await uploadWaiting(); } });
       rerender();
