@@ -1,0 +1,49 @@
+// POST { job_id } -> the expat confirms the job is done; held money goes to the provider minus Kodu's fee.
+// Also run on a schedule with { auto: true } and the service key: releases jobs 72 h after the visit with no dispute.
+import Stripe from "npm:stripe@17";
+import { adminClient, cents, cors, currentProfile, json, notify } from "../_shared/clients.ts";
+
+const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!);
+
+async function release(db: ReturnType<typeof adminClient>, jobId: number) {
+  const { data: job } = await db.from("jobs").select("id, title, provider_id, status").eq("id", jobId).single();
+  if (!job || job.status === "disputed") return { error: "Job is disputed or missing" };
+  const { data: prov } = await db.from("provider_profiles").select("stripe_account_id").eq("user_id", job.provider_id).single();
+  if (!prov?.stripe_account_id) return { error: "Provider has not set up payouts yet" };
+  const { data: held } = await db.from("payments").select("id, amount, kodu_fee").eq("job_id", jobId).eq("status", "held");
+  let total = 0;
+  for (const p of held ?? []) {
+    const payout = Number(p.amount) - Number(p.kodu_fee);
+    const transfer = await stripe.transfers.create({
+      amount: cents(payout), currency: "eur", destination: prov.stripe_account_id, transfer_group: `job_${jobId}`,
+    });
+    await db.from("payments").update({ status: "released", released_at: new Date().toISOString(), stripe_transfer: transfer.id }).eq("id", p.id);
+    total += payout;
+  }
+  await db.from("jobs").update({ status: "done" }).eq("id", jobId);
+  const { data: u } = await db.from("users").select("email").eq("id", job.provider_id).single();
+  await notify(u?.email, `Payment released: ${job.title}`, `€${total.toFixed(2)} is on its way to your bank account.`);
+  return { released: total };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const db = adminClient();
+  const body = await req.json().catch(() => ({}));
+
+  // Scheduled run: only with the service key
+  if (body.auto && req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) {
+    const cutoff = new Date(Date.now() - 72 * 3600 * 1000).toISOString();
+    const { data: jobs } = await db.from("jobs").select("id").eq("status", "booked").lt("scheduled_for", cutoff);
+    const results = [];
+    for (const j of jobs ?? []) results.push({ job: j.id, ...(await release(db, j.id)) });
+    return json({ results });
+  }
+
+  const me = await currentProfile(req);
+  if (!me) return json({ error: "Log in first" }, 401);
+  const { data: job } = await db.from("jobs").select("expat_id").eq("id", body.job_id).single();
+  if (!job || (job.expat_id !== me.id && me.role !== "admin")) return json({ error: "Only the expat can confirm the job" }, 403);
+  const result = await release(db, body.job_id);
+  return json(result, "error" in result ? 409 : 200);
+});

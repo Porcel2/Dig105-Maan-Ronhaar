@@ -75,5 +75,6 @@ Copy this block for every session and save it as `tests/<date>-<initials>.md`.
 *
 ```
 
-## Planned Sprint 1 tests
-Three expats (different native languages, at least one with no Estonian) and two providers, each walking through the five tasks above on the prototype. Results are logged here and summarised in the Sprint 2 video diary.
+## Research and tests completed
+* **Interviews (October 2026):** six expats in Tallinn and four service providers in Spain. Summary and notes in [interviews/](./interviews/).
+* **User tests (November 2026):** ten sessions on the clickable prototype, six expat and four provider. Results, concept votes and the changes they led to are in [tests/](./tests/).
