@@ -28,8 +28,28 @@ async function translate(text: string, from: string, to: string) {
   return { text: out.translations[0].text as string, language: to };
 }
 
+/** Health check for the database scheduler token: is DeepL set up and answering? Never returns the key. */
+async function deeplCheck() {
+  const key = Deno.env.get("DEEPL_API_KEY");
+  if (!key) return { key_set: false };
+  const host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
+  const res = await fetch(`https://${host}/v2/translate`, {
+    method: "POST",
+    headers: { Authorization: `DeepL-Auth-Key ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: ["Hello, can you come on Tuesday to fix the tap?"], source_lang: "EN", target_lang: "ET" }),
+  });
+  const body = res.ok ? await res.json() : await res.text();
+  return { key_set: true, plan: host.startsWith("api-free") ? "free" : "pro", deepl_status: res.status,
+           translation: res.ok ? body.translations[0].text : String(body).slice(0, 200) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const cronToken = req.headers.get("x-cron-secret");
+  if (cronToken) {
+    const ok = (await adminClient().rpc("cron_secret_ok", { token: cronToken })).data === true;
+    return ok ? json(await deeplCheck()) : json({ error: "Not allowed" }, 403);
+  }
   const me = await currentProfile(req);
   if (!me) return json({ error: "Log in first" }, 401);
   const { job_id, text } = await req.json();
