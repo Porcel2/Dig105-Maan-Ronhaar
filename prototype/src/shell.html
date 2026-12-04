@@ -340,7 +340,7 @@ welcome:()=>`<div class="row between"><div class="row" style="gap:8px">${mark(28
 <footer class="dk foot2"><div class="row" style="gap:8px">${mark(22,"#F6F2EA")}<b style="font-family:Sora,sans-serif">kodu</b><span class="muted">· Tallinn, Estonia · © 2026</span></div><div class="row" style="gap:18px" ><button class="link muted" data-go="help">Help centre</button><button class="link muted" data-legal="privacy">Privacy</button><button class="link muted" data-legal="terms">Terms</button><button class="link muted" data-legal="provider">Provider agreement</button><button class="link muted" data-legal="cookies">Cookies</button><button class="link muted" data-legal="notice">Contact</button></div></footer>`,
 
 login:()=>`${bar()}${head("Welcome back","Log in to see your bookings and chats.")}
-<div class="row"><button class="social" data-act="social">Apple</button><button class="social" data-act="social"><span style="font-family:Sora,sans-serif;font-weight:700">G</span>Google</button></div><div class="divider">or with email</div>
+<div class="row"><button class="social" data-act="social">Apple</button><button class="social" data-act="google"><span style="font-family:Sora,sans-serif;font-weight:700">G</span>Google</button></div><div class="divider">or with email</div>
 <form data-form="login" class="col" style="gap:14px">${field("email","Email","name@domain.com","email",'autocomplete="email"')}${field("password","Password","••••••••","password",'autocomplete="current-password"')}
 <div class="row between">${chk("keep","Keep me logged in",true)}<button type="button" class="link" data-act="forgot" style="font-size:14px">Forgot password?</button></div>
 <div class="foot"><button class="btn p" type="submit">Log in</button><p class="center" style="font-size:14px;color:var(--body)">New to Kodu? <button type="button" class="link" data-go="role">Create an account</button></p></div></form>`,
@@ -352,6 +352,7 @@ role:()=>`${bar()}${head("Who are you joining as?","You can add the other role l
 <div class="foot"><button class="btn p" data-go="account" ${S.role?"":"disabled"}>Continue</button><p class="center"><button class="link" data-act="skip" style="color:var(--muted);font-size:13px">Prototype: skip registration</button></p></div>`,
 
 account:()=>{const pr=S.role==="provider";return `${bar(1,pr?6:4)}${head(pr?"Create your provider account":"Create your account",pr?"Expats will see your name, trade and languages.":"Takes about two minutes.")}
+<button class="social" data-act="google" style="flex:none;width:100%"><span style="font-family:Sora,sans-serif;font-weight:700">G</span>Continue with Google</button><div class="divider">or with email</div>
 <form data-form="account" class="col" style="gap:14px">${field("name","Full name","First and last name","text",'autocomplete="name"')}${field("email","Email","name@domain.com","email",'autocomplete="email"')}${field("phone","Phone","+372 5…","tel",'autocomplete="tel"')}${field("password","Password","At least 8 characters, one number","password",'autocomplete="new-password"')}
 ${pr?`<div class="col"><span class="muted" style="font-weight:700">I work as</span>${chips("entity",["Sole trader (FIE)","Company (OÜ)"],S.entity)}</div>${S.entity==="Company (OÜ)"?field("company","Company name","Kask Torutööd OÜ"):""}`:""}
 ${chk("terms",pr?`I agree to the <button type="button" class="link" data-legal="terms">Terms</button>, the <button type="button" class="link" data-legal="provider">Provider Agreement</button> and the <button type="button" class="link" data-legal="privacy">Privacy Notice</button>`:`I agree to the <button type="button" class="link" data-legal="terms">Terms of Service</button> and have read the <button type="button" class="link" data-legal="privacy">Privacy Notice</button>`,S.terms)}${err.terms?`<span class="errt">${err.terms}</span>`:""}
@@ -463,7 +464,8 @@ document.addEventListener("click",e=>{
   if(t.dataset.doc){S.docs[t.dataset.doc]=true;save();render();toast(t.dataset.doc+" photo added");return}
   const a=t.dataset.act;
   if(a==="peek"){const i=t.previousElementSibling;i.type=i.type==="password"?"text":"password";return}
-  if(a==="social"){toast("Apple and Google sign in are not wired in the prototype");return}
+  if(a==="social"){toast("Apple sign in is coming soon. Use Google or email");return}
+  if(a==="google"){toast("Google sign in works on the live site");return}
   if(a==="forgot"){toast("We would email a reset link to "+(S.email||"your address"));return}
   if(a==="verify"){const d=[...document.querySelectorAll("[data-otp] input")].map(i=>i.value).join("");if(d.length<6){toast("Enter all six digits","err");return}S.otpOk=true;save();go(S.role==="provider"?"trade":"langs");return}
   if(a==="resend"){toast("New code sent");countdown();render();return}

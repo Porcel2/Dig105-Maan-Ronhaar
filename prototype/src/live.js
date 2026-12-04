@@ -18,6 +18,8 @@
  *   sync        an expat's jobs, real quotes and chat history load on any device; both sides
  *               check for news every 30 seconds; registered providers get no scripted replies
  *   passwords   "Forgot password?" sends a real reset email
+ *   google      "Google" / "Continue with Google" signs in with Google; new users then fill in
+ *               languages (and trade and documents for providers) before their profile is saved
  *   files       photo and document buttons open a real file picker: ID and licence photos go
  *               to private provider storage for the admin check, request photos, problem
  *               report photos and after photos go to the job's private folder
@@ -116,7 +118,7 @@
 
   /** Writes what the person entered during registration to their real profile. */
   async function syncProfile() {
-    if (!me || !S.pendingSync) return;
+    if (!me || !S.pendingSync || S.googleSignup) return; // Google sign ups save at the end of their steps
     try {
       const district = (S.areaD && S.areaD[0]) || ((S.address || "").split(",")[1] || "").trim() || null;
       await api.updateProfile({ full_name: S.name || me.full_name, phone: S.phone || null, city: S.areaCity || "Tallinn", district });
@@ -388,6 +390,7 @@
       tick(async () => {
         // Registration finished in this tab: create the real account
         if (!was.loggedIn && S.loggedIn && !me) { await createAccount(); await uploadWaiting(); }
+        else if (!was.loggedIn && S.loggedIn && me) { S.googleSignup = false; save(); await syncProfile(); await uploadWaiting(); }
         // Request or instant booking
         if (act === "sendRequest" && (S.jobs2 || []).length > was.jobs) await saveJob(S.jobs2.find((x) => x.id === S.jobId));
         // Expat chat message
@@ -496,6 +499,38 @@
     toast(error ? error.message : "Reset link sent to " + email, error ? "err" : undefined);
   }, true);
 
+  // Google sign in: remember which app (expat or provider) it started from, then go to Google
+  window.addEventListener("click", async (e) => {
+    const el = e.target.closest && e.target.closest('[data-act="google"]');
+    if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { localStorage.setItem("kodu.google", JSON.stringify({ role: S.role === "provider" ? "provider" : "expat" })); } catch (x) {}
+    save();
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    if (error) toast(error.message, "err");
+  }, true);
+
+  /** Back from Google: log a known user in, or let a new one finish the profile steps */
+  async function finishGoogle(g) {
+    const { data: langs } = await sb.from("user_languages").select("language_code").eq("user_id", me.id).limit(1);
+    const isNew = !(langs && langs.length);
+    if (isNew && g.role === "provider" && me.role === "expat") {
+      const { error } = await sb.rpc("become_provider");
+      if (error) toast(error.message, "err"); else await refreshMe();
+    }
+    S.role = me.role === "provider" ? "provider" : "expat"; S.email = me.email; S.name = clean(me.full_name);
+    if (isNew) {
+      S.loggedIn = false; S.pendingSync = true; S.googleSignup = true; S.terms = true; save();
+      history = [];
+      go(S.role === "provider" ? "trade" : "langs");
+      toast("Signed in with Google. A few details and you are done");
+    } else {
+      S.loggedIn = true; S.googleSignup = false; save(); history = [];
+      go(S.role === "provider" ? "phome" : "ehome");
+      toast("Logged in with Google");
+    }
+  }
+
   // Coming back from the reset email: choose a new password
   sb.auth.onAuthStateChange(async (event) => {
     if (event !== "PASSWORD_RECOVERY") return;
@@ -522,7 +557,10 @@
       const { data } = await sb.auth.getSession();
       if (data.session) {
         await refreshMe();
-        if (me && !S.loggedIn) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
+        let g = null;
+        try { g = JSON.parse(localStorage.getItem("kodu.google") || "null"); localStorage.removeItem("kodu.google"); } catch (x) {}
+        if (me && g) await finishGoogle(g);
+        else if (me && !S.loggedIn && !S.googleSignup) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
         await syncProfile();
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
         await loadProviderJobs(); await syncExpatJobs();
