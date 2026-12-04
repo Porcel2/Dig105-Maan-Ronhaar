@@ -5,7 +5,8 @@ Kodu (Estonian for home) connects expats in Estonia with verified local service 
 ## Overview
 * **Tagline:** Local help, in your language. Book verified tradespeople in Estonia and chat with them in your own language.
 * **Target Audience:** Expats, exchange students and foreign workers living in Estonian cities who rent or own a home and cannot deal with tradespeople in Estonian. Second audience: local providers who want reliable, prepaid expat customers.
-* **Deployed App:** [Kodu clickable prototype](https://claude.ai/artifact/WMzbsRoT7fXTweao6BAQvq) (also runnable offline from [`prototype/index.html`](./prototype/index.html))
+* **Live App:** [kodu-neon.vercel.app](https://kodu-neon.vercel.app) (deployed on Vercel from this repo; every push updates it)
+* **Prototype preview:** [Kodu clickable prototype](https://claude.ai/artifact/WMzbsRoT7fXTweao6BAQvq) (also runnable offline from [`prototype/index.html`](./prototype/index.html))
 
 ## Team Members
 Team Kodu:
