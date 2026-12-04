@@ -14,7 +14,7 @@ async function preferredLanguage(db: ReturnType<typeof adminClient>, userId: num
 }
 
 async function translate(text: string, from: string, to: string) {
-  const key = Deno.env.get("DEEPL_API_KEY");
+  const key = (Deno.env.get("DEEPL_API_KEY") ?? Deno.env.get("DEEPL"));
   if (from === to || !key || !DEEPL_SUPPORTED.has(to)) return { text, language: from };
   const host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
   const res = await fetch(`https://${host}/v2/translate`, {
@@ -30,7 +30,7 @@ async function translate(text: string, from: string, to: string) {
 
 /** Health check for the database scheduler token: is DeepL set up and answering? Never returns the key. */
 async function deeplCheck() {
-  const key = Deno.env.get("DEEPL_API_KEY");
+  const key = (Deno.env.get("DEEPL_API_KEY") ?? Deno.env.get("DEEPL"));
   if (!key) return { key_set: false };
   const host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
   const res = await fetch(`https://${host}/v2/translate`, {

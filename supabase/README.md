@@ -26,7 +26,7 @@ Running on Supabase project `nunbubpbnhjrbtdgifhc` (Central EU): all migrations 
 2. **Database.** In *SQL Editor*, run the three files in `migrations/` in order, then `seed.sql`.
 3. **Admin account.** Sign up in the app with your own email, then in *SQL Editor* run `update users set role = 'admin' where email = 'you@example.com';`
 4. **Keys for the server functions.** In *Edge Functions > Secrets* add:
-   * `DEEPL_API_KEY` from [deepl.com/pro-api](https://www.deepl.com/pro-api) (free plan)
+   * `DEEPL_API_KEY` (or `DEEPL`) from [deepl.com/pro-api](https://www.deepl.com/pro-api) (free plan)
    * `STRIPE_SECRET_KEY` (starts `sk_test_`) from Stripe > Developers > API keys, in test mode
    * `STRIPE_WEBHOOK_SECRET` (starts `whsec_`), after step 6
    * optional `RESEND_API_KEY` from [resend.com](https://resend.com) for email alerts
@@ -47,7 +47,7 @@ Keys never go in chat, in commits or in `config.js` except the two public ones l
 A badge in the bottom left corner shows *Live* and who is signed in. Payments stay in demo mode until the Stripe keys are added.
 
 ## Still needed from the project owner
-* **DeepL key** as the `DEEPL_API_KEY` secret (without it messages are delivered untranslated)
+* **DeepL key** as the `DEEPL_API_KEY` (or `DEEPL`) secret (without it messages are delivered untranslated)
 * **Stripe test keys**: `STRIPE_SECRET_KEY` secret, the `pk_test_` key in `prototype/src/config.js`, then the webhook from step 6
 * **Auth settings**: *Authentication > URL Configuration*: Site URL `https://kodu-neon.vercel.app`. For quick demos turn off *Confirm email* under *Authentication > Providers > Email*, so new accounts can log in straight away
 * **Admin**: after signing up, make your account admin (step 3) to approve provider documents
