@@ -1,9 +1,15 @@
-"""Builds prototype/index.html from the source files."""
+"""Builds prototype/index.html from the source files.
+
+Order: the supabase-js library (vendored), the public config, the prototype screens,
+then api.js (backend calls) and live.js (connects the screens to the backend).
+Without a filled in config the app runs in demo mode, exactly as before.
+"""
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent/"prototype"
 shell=(root/"src"/"shell.html").read_text()
-order=["svc.js","expat.js","provider.js","legal.js","help.js","present.js"]
-scripts="".join("\n<script>\n"+(root/"src"/f).read_text()+"\n</script>" for f in order)
+vendor=(root/"vendor"/"supabase-js-2.49.4.js").read_text()
+order=["config.js","svc.js","expat.js","provider.js","legal.js","help.js","present.js","api.js","live.js"]
+scripts="\n<script>\n"+vendor+"\n</script>"+"".join("\n<script>\n"+(root/"src"/f).read_text()+"\n</script>" for f in order)
 out=shell.replace("</script>\n</body>","</script>"+scripts+"\n</body>")
 (root/"index.html").write_text(out)
 print("built prototype/index.html",len(out),"bytes")

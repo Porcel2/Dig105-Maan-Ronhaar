@@ -45,6 +45,7 @@ create table public.provider_profiles (
   review_count         integer not null default 0,
   reply_time           text,
   badges               text[] not null default '{}',
+  legacy_id            text unique,  -- the provider's id in the clickable prototype (p1, p101...)
   stripe_account_id    text
 );
 

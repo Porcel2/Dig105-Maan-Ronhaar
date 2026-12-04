@@ -1,0 +1,281 @@
+/* Kodu live mode: connects the existing prototype screens to the real backend (Supabase).
+ *
+ * The screens keep working exactly as before. When KoduAPI.live is true this file adds:
+ *   providers   the provider list (search, profiles) is refreshed from the database, and
+ *               newly registered, verified providers appear in search
+ *   accounts    log in checks the real account; finishing registration creates one
+ *               (never for the built in sample emails used by the Skip buttons)
+ *   requests    sending a request or instant booking saves a job in the database
+ *   chat        messages on a saved job go through the send-message function (DeepL
+ *               translation) and replies arrive live
+ *   providers   a signed in provider sees real requests for them and open requests,
+ *               and quotes they send are saved
+ * Without a backend nothing here runs and the prototype stays in demo mode.
+ */
+(function () {
+  const api = window.KoduAPI;
+  if (!api || !api.live) return;
+  const sb = api.client;
+
+  const TO_DB = { Native: "native", C1: "fluent", B2: "fluent", B1: "basic", A2: "basic" };
+  const FROM_DB = { native: "Native", fluent: "C1", basic: "B1" };
+  const TRADE = { Plumbing: "Plumber", Electrical: "Electrician", Painting: "Painter", Cleaning: "Cleaner", Handyman: "Handyman", Moving: "Mover" };
+  const SAMPLE_EMAILS = Object.values(SAMPLE).map((x) => (x.email || "").toLowerCase()).filter(Boolean);
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  let me = null;
+  const cats = {}, catName = {};
+  const svcByProv = {};
+  const subscribed = new Set();
+  const state = { me: null, providers: 0, error: null };
+  window.KoduLive = state;
+
+  // ---------- small helpers ----------
+  const tick = (fn) => setTimeout(fn, 0);
+  const err = (where, e) => { console.warn("[kodu live]", where, e); state.error = where + ": " + (e && e.message || e); };
+  const isSample = (email) => SAMPLE_EMAILS.includes(String(email || "").trim().toLowerCase());
+  function nextDate(day, slot) {
+    const target = DAYS.indexOf(day), d = new Date();
+    if (target >= 0) { let add = (target - d.getDay() + 7) % 7; if (add === 0) add = 7; d.setDate(d.getDate() + add); }
+    const [h, m] = String(slot || "10:00").split(":").map(Number);
+    d.setHours(h || 10, m || 0, 0, 0);
+    return d;
+  }
+  function badge() {
+    let el = document.getElementById("koduLive");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "koduLive";
+      el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;background:#0E5A4C;color:#fff;font:600 12px/1 'DM Sans',system-ui,sans-serif;padding:8px 12px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.18);pointer-events:none";
+      document.body.appendChild(el);
+    }
+    el.textContent = me ? "● Live · " + me.full_name : "● Live database";
+  }
+  const rerender = () => { try { render(); } catch (e) { /* screen not ready */ } };
+
+  // ---------- providers ----------
+  async function loadReference() {
+    const { data } = await api.categories();
+    (data || []).forEach((c) => { cats[c.name] = c.id; catName[c.id] = c.name; });
+  }
+
+  async function loadProviders() {
+    const { data, error } = await sb.from("provider_profiles")
+      .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges," +
+              "users!inner(full_name, city, district, user_languages(language_code, level))," +
+              "services(id, title, fixed_price, duration_min, category_id)")
+      .eq("verification_status", "verified").limit(1000);
+    if (error) return err("providers", error);
+    data.forEach((r) => {
+      svcByProv[r.user_id] = r.services || [];
+      let p = r.legacy_id ? find(r.legacy_id) : null;
+      if (!p) p = P.find((x) => x.dbId === r.user_id);
+      if (p) { p.dbId = r.user_id; return; }
+      // A provider who registered in the live app: build a card for them
+      const cat = catName[(r.services[0] || {}).category_id] || "Handyman";
+      const name = r.users.full_name;
+      const prices = r.services.map((s) => Number(s.fixed_price));
+      P.push({
+        id: "u" + r.user_id, dbId: r.user_id, name,
+        ini: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+        bg: "#BFE3D6", trade: TRADE[cat] || cat, cat, city: r.users.city || "Tallinn", area: r.users.district || r.users.city || "Tallinn",
+        pricing: r.pricing || "hour", jobPrice: prices.length ? Math.min(...prices) : 50,
+        langs: (r.users.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]),
+        badges: r.badges && r.badges.length ? r.badges : ["Verified ID"], rate: Number(r.hourly_rate) || 40,
+        rating: Number(r.avg_rating) || 0, reviews: r.review_count || 0, rel: r.profile_score || 80, reply: r.reply_time || "1 h",
+        bio: r.bio || r.business_name, tags: r.services.map((s) => s.title).slice(0, 5), revs: [],
+        slots: { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
+      });
+    });
+    state.providers = data.length;
+  }
+
+  // ---------- account ----------
+  async function refreshMe() {
+    const { data } = await api.me();
+    me = data || null;
+    state.me = me;
+    badge();
+    return me;
+  }
+
+  /** Writes what the person entered during registration to their real profile. */
+  async function syncProfile() {
+    if (!me || !S.pendingSync) return;
+    try {
+      const district = (S.areaD && S.areaD[0]) || ((S.address || "").split(",")[1] || "").trim() || null;
+      await api.updateProfile({ full_name: S.name || me.full_name, phone: S.phone || null, city: S.areaCity || "Tallinn", district });
+      const langs = Object.entries(S.langs || {}).map(([code, lvl]) => ({ code, level: TO_DB[lvl] || "basic" }));
+      if (langs.length) await api.setLanguages(langs);
+      if (me.role === "provider") {
+        const prof = await sb.from("provider_profiles").select("user_id").eq("user_id", me.id).maybeSingle();
+        if (!prof.data) {
+          await api.createProviderProfile({
+            business_name: S.company || S.name || me.full_name, bio: S.bio || null,
+            pricing: S.pricing === "job" ? "job" : "hour", hourly_rate: Number(S.rate) || null, cancellation_policy: "moderate",
+          });
+          const trade = S.trade || "Handyman", factor = (Number(S.rate) || 40) / 40;
+          for (const [title, price, mins] of (MENU_BY_CAT[trade] || MENU_BY_CAT.Handyman)) {
+            await api.saveMenuItem({ category_id: cats[trade] || cats.Handyman, title, fixed_price: Math.max(25, Math.round((price * factor) / 5) * 5), duration_min: mins });
+          }
+        }
+      }
+      S.pendingSync = false; save();
+      toast(me.role === "provider" ? "Profile saved. Kodu checks your documents before you appear in search." : "Profile saved to your Kodu account");
+    } catch (e) { err("profile", e); }
+  }
+
+  async function createAccount() {
+    if (isSample(S.email) || !S.email || !S.password) return; // demo data from the Skip buttons
+    const role = S.role === "provider" ? "provider" : "expat";
+    const { data, error } = await api.signUp(S.email.trim(), S.password, { role, full_name: S.name });
+    if (error) { toast(error.message, "err"); return; }
+    S.pendingSync = true; save();
+    if (data && data.session) { await refreshMe(); await syncProfile(); }
+    else toast("Check " + S.email + " for a link to confirm your account");
+  }
+
+  // ---------- expat: requests and chat ----------
+  async function saveJob(j) {
+    if (!me || me.role !== "expat" || j.dbId) return;
+    const p = find(j.pid);
+    if (!p || !p.dbId) return;
+    const svc = j.fixed ? (svcByProv[p.dbId] || []).find((s) => s.title === j.title) : null;
+    const { data, error } = await api.requestJob({
+      provider_id: p.dbId, category_id: cats[p.cat] || cats.Handyman, service_id: svc ? svc.id : null,
+      title: j.title || "Job request", description: j.desc || null, written_language: (myLang() || "en").toLowerCase(),
+      district: ((S.address || "").split(",")[1] || p.area || "Tallinn").trim(),
+      scheduled_for: nextDate(j.day, j.slot).toISOString(),
+      landlord_email: S.landlord && S.llEmail ? S.llEmail : null,
+    });
+    if (error) return err("request", error);
+    j.dbId = data.id; save();
+    listen(data.id, () => S.chats[j.pid], j.pid);
+    toast("Request saved to your Kodu account");
+  }
+
+  /** Live messages from the other person on a saved job */
+  function listen(jobId, chatOf, viewKey) {
+    if (subscribed.has(jobId)) return;
+    subscribed.add(jobId);
+    api.onMessage(jobId, (m) => {
+      if (me && m.sender_id === me.id) return;
+      const c = chatOf();
+      if (!c) return;
+      c.msgs.push({ text: m.translated_text, orig: m.original_text, when: "now" });
+      c.t = Date.now(); c.unread = (c.unread || 0) + 1; save();
+      if ((route === "chat" && S.view === viewKey) || (route === "pchat" && S.pview === viewKey)) rerender();
+      toast("New message");
+    });
+  }
+
+  async function sendLive(jobId, text) {
+    const { error } = await api.sendMessage(jobId, text);
+    if (error) err("message", error);
+  }
+
+  // ---------- provider: real requests and quotes ----------
+  async function loadProviderJobs() {
+    if (!me || me.role !== "provider") return;
+    const { data, error } = await sb.from("jobs")
+      .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, user_languages(language_code, level))")
+      .in("status", ["requested", "quoted", "booked"]).order("created_at", { ascending: false }).limit(30);
+    if (error) return err("provider jobs", error);
+    if (typeof pensure === "function") pensure();
+    data.forEach((r) => {
+      const id = "db" + r.id;
+      if (S.pjobs.some((x) => x.id === id)) return;
+      const eid = "dbe" + r.expat_id, u = r.users || {};
+      if (!EXPATS.some((e) => e.id === eid)) {
+        const langs = (u.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]);
+        EXPATS.push({ id: eid, name: u.full_name || "Kodu customer", ini: (u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+          lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: r.district || u.district || "Tallinn", since: "new", addr: r.district || "", code: "", floor: "" });
+      }
+      const when = r.scheduled_for ? new Date(r.scheduled_for) : nextDate("Thu", "10:00");
+      S.pjobs.unshift({ id, dbJob: r.id, eid, title: r.title, desc: r.description || "", photos: 0, day: DAYS[when.getDay()],
+        slot: String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0"), date: when.getDate(),
+        status: r.status === "booked" ? "paid" : r.status === "quoted" ? "quoted" : "new", urgency: "This week", hours: 1.5,
+        materials: 0, matDesc: "", ago: "just now", live: true });
+      if (S.pchats && !S.pchats[eid]) S.pchats[eid] = { eid, t: Date.now(), unread: 0, msgs: [{ sys: true, text: "Request from the live app · translated automatically" }] };
+      if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
+    });
+    save(); rerender();
+  }
+
+  // ---------- hooks on the existing screens ----------
+  // Log in: check the real account before the demo handler runs
+  window.addEventListener("submit", async (e) => {
+    const f = e.target, k = f.dataset && f.dataset.form;
+    if (k !== "login") return;
+    readForm(f);
+    if (isSample(S.email)) return; // demo account: keep the prototype behaviour
+    e.preventDefault(); e.stopPropagation();
+    if (!validate(["email", "password"])) { render(); return; }
+    const { error } = await api.signIn(S.email.trim(), S.password);
+    if (error) { toast(error.message, "err"); return; }
+    await refreshMe();
+    if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = me.full_name; }
+    S.loggedIn = true; save(); toast("Logged in as " + S.email);
+    go(S.role === "provider" ? "phome" : "ehome");
+    await syncProfile(); await loadProviderJobs();
+  }, true);
+
+  // Watch the other actions: let the prototype run, then mirror the result
+  function watch(type) {
+    window.addEventListener(type, (e) => {
+      const t = e.target, act = t.closest && t.closest("[data-act]") ? t.closest("[data-act]").dataset.act : null;
+      const form = type === "submit" ? t.dataset.form : null;
+      const was = { loggedIn: S.loggedIn, jobs: (S.jobs2 || []).length, view: S.view, pview: S.pview, preqId: S.preqId };
+      tick(async () => {
+        // Registration finished in this tab: create the real account
+        if (!was.loggedIn && S.loggedIn && !me) await createAccount();
+        // Request or instant booking
+        if (act === "sendRequest" && (S.jobs2 || []).length > was.jobs) await saveJob(S.jobs2.find((x) => x.id === S.jobId));
+        // Expat chat message
+        if (form === "msg" && me) {
+          const job = (S.jobs2 || []).filter((x) => x.pid === was.view && x.dbId).pop();
+          const c = S.chats[was.view], last = c && [...c.msgs].reverse().find((m) => m.me);
+          if (job && last) await sendLive(job.dbId, last.text);
+        }
+        // Provider chat message
+        if (form === "pmsg" && me) {
+          const j = S.pjobs.find((x) => x.eid === was.pview && x.dbJob);
+          const c = S.pchats[was.pview], last = c && [...c.msgs].reverse().find((m) => m.me);
+          if (j && last) await sendLive(j.dbJob, last.text);
+        }
+        // Provider quote
+        if (form === "quote" && me) {
+          const j = S.pjobs.find((x) => x.id === was.preqId);
+          if (j && j.dbJob) {
+            const labour = j.fixed ? Number(j.fixed) : (Number(S.rate) || 40) * (j.hours || 1);
+            const { error } = await api.sendQuote(j.dbJob, Math.round(labour * 100) / 100, Number(j.materials) || 0);
+            if (error) toast(error.message, "err"); else toast("Quote saved to Kodu");
+          }
+        }
+        // Log out everywhere
+        if (act === "logout" && me) { await api.signOut(); me = null; state.me = null; badge(); }
+      });
+    }, true);
+  }
+  watch("click");
+  watch("submit");
+
+  // ---------- start ----------
+  (async () => {
+    badge();
+    try {
+      await loadReference();
+      await loadProviders();
+      const { data } = await sb.auth.getSession();
+      if (data.session) {
+        await refreshMe();
+        if (me && !S.loggedIn) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = me.full_name; S.email = me.email; save(); }
+        await syncProfile();
+        (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
+        await loadProviderJobs();
+      }
+      api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); } });
+      rerender();
+    } catch (e) { err("start", e); }
+  })();
+})();

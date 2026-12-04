@@ -8,6 +8,8 @@ dashboards and demo queries return results. Run: python3 tools/gen_seed.py
 import json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The six hand made providers used in the demos (Mart Kask and others) come first, then the generated 408
+featured = json.loads((ROOT / "prototype/data/featured_providers.json").read_text(encoding="utf-8"))
 providers = json.loads((ROOT / "prototype/data/providers.json").read_text(encoding="utf-8"))
 
 LANG_NAMES = {"AR": "Arabic", "DE": "German", "EN": "English", "ES": "Spanish", "ET": "Estonian", "FI": "Finnish",
@@ -50,21 +52,24 @@ def rows(table, cols, values):
 
 users, ulang, profiles, services = [], [], [], []
 sid = 0
-for n, p in enumerate(providers, start=1):
-    uid = 100 + n
+for n, p in list(enumerate(featured, start=-89)) + list(enumerate(providers, start=1)):
+    uid = 100 + n  # featured get ids 11 to 16, generated ones 101 to 508
     email = p["name"].lower().replace(" ", ".").encode("ascii", "ignore").decode() + f".{p['id']}@demo.kodu.ee"
     users.append([uid, "provider", p["name"], email, p["city"], p["area"], None])
     for code, lvl in p["langs"]:
         ulang.append([uid, code.lower(), LEVEL.get(lvl, "basic")])
     policy = "moderate" if p["name"] == "Mart Kask" else ["flexible", "moderate", "strict"][hash_id(p["id"]) % 3]
     profiles.append([uid, f"{p['name']}, {p['trade']}", p["bio"], 3 + hash_id(p["id"]) % 15, policy, "verified",
-                     p.get("rel", 80), p["pricing"], p.get("rate"), p["rating"], p["reviews"], p.get("reply"), p["badges"]])
+                     p.get("rel", 80), p["pricing"], p.get("rate"), p["rating"], p["reviews"], p.get("reply"), p["badges"], p["id"]])
     f = (p.get("rate") or 40) / 40
     for title, price, mins in MENU.get(p["cat"], MENU["Handyman"]):
         sid += 1
         services.append([sid, uid, CATS.index(p["cat"]) + 1 if p["cat"] in CATS else 5, title, max(25, round(price * f / 5) * 5), mins])
 
 prov_by_cat = {c: [100 + i for i, p in enumerate(providers, start=1) if p["cat"] == c] for c in CATS}
+# demo jobs use the featured providers where there is one in the category
+for i, p in enumerate(featured, start=-89):
+    prov_by_cat[p["cat"]].insert(0, 100 + i)
 first = lambda c: prov_by_cat[c][0]
 menu_of = lambda uid: [s for s in services if s[1] == uid]
 
@@ -85,7 +90,7 @@ sql.append(rows("user_languages", ["user_id", "language_code", "level"],
                  [3, "hi", "native"], [3, "en", "fluent"], [4, "pt", "native"], [4, "en", "fluent"]] + ulang))
 sql.append(rows("provider_profiles", ["user_id", "business_name", "bio", "years_experience", "cancellation_policy",
                                       "verification_status", "profile_score", "pricing", "hourly_rate", "avg_rating",
-                                      "review_count", "reply_time", "badges"], profiles))
+                                      "review_count", "reply_time", "badges", "legacy_id"], profiles))
 sql.append(rows("services", ["id", "provider_id", "category_id", "title", "fixed_price", "duration_min"], services))
 
 plumber, cleaner, electrician = first("Plumbing"), first("Cleaning"), first("Electrical")

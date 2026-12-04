@@ -15,6 +15,9 @@ The real backend for Kodu: a PostgreSQL database with security rules, file stora
 | `provider-onboarding` | Sends a provider to Stripe's own page to add bank details for payouts | [functions/provider-onboarding](./functions/provider-onboarding/index.ts) |
 | Front end layer | One `KoduAPI` object with every call the screens need (sign up, search, quotes, chat, pay, reviews, insights, admin) | [../prototype/src/api.js](../prototype/src/api.js) |
 
+## Live project
+Running on Supabase project `nunbubpbnhjrbtdgifhc` (Central EU): all migrations applied, 414 providers loaded, 23 security checks passed against the live database (run in a transaction that was rolled back), Supabase's security advisor findings addressed, and all five server functions deployed. The app at [kodu-neon.vercel.app](https://kodu-neon.vercel.app) connects to it through `prototype/src/config.js` (public values only).
+
 ## Tested
 `bash supabase/tests/run_local.sh` loads everything into a local PostgreSQL and runs 29 security checks, for example: visitors cannot read emails, an expat cannot see other people's jobs or write payments, a provider cannot approve his own change order, nobody can make themselves admin. All 29 pass. The server functions pass `deno check`. They have not yet run against live DeepL and Stripe accounts.
 
@@ -34,5 +37,17 @@ The real backend for Kodu: a PostgreSQL database with security rules, file stora
 
 Keys never go in chat, in commits or in `config.js` except the two public ones listed there.
 
-## Still to do in the app
-`api.js` is ready but the screens in `expat.js` and `provider.js` still read the built in demo data. The next step is to switch each screen to `KoduAPI` when `KoduAPI.live` is true (login, search, profile, request, quote, chat, pay, review, provider dashboard, admin), keeping demo mode as the fallback. That is best done once the Supabase project exists, so every screen can be tested against it.
+## How the app uses it
+`prototype/src/live.js` connects the existing screens to this backend whenever `config.js` is filled in:
+* search and profiles show the providers from the database, including newly registered and verified ones
+* log in checks the real account; finishing registration creates one and saves name, languages and, for providers, a business profile and fixed price menu (the Skip buttons' sample emails never create accounts)
+* sending a request or booking a menu item saves the job; chat messages on it are translated by `send-message` and replies arrive live
+* a signed in provider sees real requests for them and open requests, and the quotes they send are saved
+
+A badge in the bottom left corner shows *Live* and who is signed in. Payments stay in demo mode until the Stripe keys are added.
+
+## Still needed from the project owner
+* **DeepL key** as the `DEEPL_API_KEY` secret (without it messages are delivered untranslated)
+* **Stripe test keys**: `STRIPE_SECRET_KEY` secret, the `pk_test_` key in `prototype/src/config.js`, then the webhook from step 6
+* **Auth settings**: *Authentication > URL Configuration*: Site URL `https://kodu-neon.vercel.app`. For quick demos turn off *Confirm email* under *Authentication > Providers > Email*, so new accounts can log in straight away
+* **Admin**: after signing up, make your account admin (step 3) to approve provider documents

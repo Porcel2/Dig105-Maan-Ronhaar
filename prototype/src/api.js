@@ -1,9 +1,7 @@
 /* Kodu data layer: every call the app needs to talk to the real backend (Supabase).
  *
- * Load order in the page:
- *   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
- *   <script src="config.js"></script>      (sets window.KODU_CONFIG, see config.example.js)
- *   <script src="src/api.js"></script>
+ * Load order in the page (tools/build.py does this): the supabase-js library
+ * (prototype/vendor), config.js (sets window.KODU_CONFIG), then this file.
  *
  * With no config the app keeps running in demo mode on its built in data (KoduAPI.live === false).
  * Every function returns { data, error } like supabase-js, so screens can show error.message.
@@ -33,7 +31,7 @@
     onAuthChange: (cb) => (live ? sb.auth.onAuthStateChange((_e, session) => cb(session)) : null),
     updateProfile: guard(async (fields) => {
       const { data: me } = await api.me();
-      return sb.from("users").update(fields).eq("id", me.id).select().single();
+      return sb.from("users").update(fields).eq("id", me.id).select("id, full_name, city, district").single();
     }),
     setLanguages: guard(async (langs /* [{code, level}] */) => {
       const { data: me } = await api.me();
