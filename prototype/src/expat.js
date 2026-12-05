@@ -58,12 +58,15 @@ function results(){
   if(f.lic)r=r.filter(p=>p.badges.includes("Licensed"));
   if(f.fast)r=r.filter(p=>p.reply.includes("min")&&parseInt(p.reply)<=30);
   const sort={"Best match":(a,b)=>(speaks(b)?1:0)-(speaks(a)?1:0)||b.rating-a.rating,"Highest rated":(a,b)=>b.rating-a.rating,"Lowest price":(a,b)=>a.rate-b.rate,"Nearest":(a,b)=>(a.area==="Kesklinn"?-1:1)-(b.area==="Kesklinn"?-1:1)}[f.sort];
-  return r.sort(sort);
+  const pin=P.filter(p=>p.pinned&&!r.includes(p)&&p.city===f.city&&(!S.cat||p.cat===S.cat)&&(!q||p.trade.toLowerCase().includes(q)||p.cat.toLowerCase().includes(q)||p.name.toLowerCase().includes(q)||p.tags.some(t=>t.toLowerCase().includes(q))));
+  return pinFirst([...pin,...r.sort(sort)]);
 }
+/* The team's test provider (badge "Featured") is always shown first, so testers find it at once. */
+const pinFirst=list=>{const top=list.filter(p=>p.pinned);return top.length?[...top,...list.filter(p=>!p.pinned)]:list};
 const activeFilters=()=>{ensure();const f=S.f;return (f.lang?1:0)+(f.verified?1:0)+(f.avail!=="This week"?1:0)+(f.max<60?1:0)+(f.area?1:0)+(f.day?1:0)+(f.time?1:0)+(f.minR?1:0)+(f.lic?1:0)+(f.fast?1:0)+(f.city!=="Tallinn"?1:0)+(f.pricing?1:0)};
 
 Object.assign(SCREENS,{
-ehome:()=>{ensure();const open=S.jobs2.find(j=>j.status!=="done"&&j.status!=="cancelled");const inCity=P.filter(p=>p.city===S.f.city);const near=inCity.filter(speaks).slice(0,3);const popular=[...inCity].sort((a,b)=>b.reviews-a.reviews).slice(0,8);const recent=(S.recent||[]).map(find).filter(Boolean).slice(0,6);const langsHere=new Set(inCity.flatMap(p=>p.langs.map(l=>l[0]))).size;const dist=(S.address||"Kesklinn").split(",")[1]||"Kesklinn";
+ehome:()=>{ensure();const open=S.jobs2.find(j=>j.status!=="done"&&j.status!=="cancelled");const inCity=P.filter(p=>p.city===S.f.city);const near=pinFirst(inCity.filter(p=>p.pinned||speaks(p))).slice(0,3);const popular=pinFirst([...inCity].sort((a,b)=>b.reviews-a.reviews)).slice(0,8);const recent=(S.recent||[]).map(find).filter(Boolean).slice(0,6);const langsHere=new Set(inCity.flatMap(p=>p.langs.map(l=>l[0]))).size;const dist=(S.address||"Kesklinn").split(",")[1]||"Kesklinn";
  const mini=p=>`<button class="mini" data-open="${p.id}">${av(p,44)}<b>${p.name.split(" ")[0]}</b><span class="muted" style="font-size:12px">${p.trade}</span><span class="row" style="gap:4px;font-size:12px"><span style="color:#F2C14E">★</span><b>${p.rating.toFixed(1)}</b><span class="muted">·</span><span>€${p.pricing==="job"?p.jobPrice:p.rate}${p.pricing==="job"?"":"/h"}</span></span></button>`;
  return `${topbar()}<div class="col" style="gap:4px"><h2>${({ES:"Hola",EN:"Hello",ET:"Tere",RU:"Привет",UK:"Привіт",DE:"Hallo",FI:"Hei",PT:"Olá",FR:"Salut",IT:"Ciao"})[myLang()]||"Hello"} ${esc(first())}</h2><p class="sub row" style="gap:6px">${ico("pin","#56605C",16)}${esc(dist.trim())}, ${S.f.city}  ·  ${inCity.length} verified providers</p></div>
 ${sbar("",activeFilters())}

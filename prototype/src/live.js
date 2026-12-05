@@ -172,10 +172,12 @@
         langs: (r.users.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]),
         badges: r.badges && r.badges.length ? r.badges : ["Verified ID"], rate: Number(r.hourly_rate) || 40,
         rating: Number(r.avg_rating) || 0, reviews: r.review_count || 0, rel: r.profile_score || 80, reply: r.reply_time || "1 h",
+        pinned: (r.badges || []).includes("Featured"),
         bio: clean(r.bio || r.business_name), tags: r.services.map((s) => clean(s.title)).slice(0, 5), revs: [],
         slots: slotsFrom(r.availability) || { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
       });
     });
+    const top = P.filter((p) => p.pinned); if (top.length) P.splice(0, P.length, ...top, ...P.filter((p) => !p.pinned));
     state.providers = data.length;
   }
 
