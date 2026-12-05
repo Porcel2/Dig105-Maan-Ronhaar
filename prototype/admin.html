@@ -69,11 +69,12 @@ async function start() {
 
 async function render() {
   app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
-  const [pending, jobs, pays, provCount] = await Promise.all([
+  const [pending, jobs, pays, provCount, support] = await Promise.all([
     sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
     sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(20),
     sb.from("payments").select("amount, kodu_fee, status"),
     sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
+    sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
   ]);
   const p = pays.data || [];
   const sum = (st, f) => p.filter((x) => x.status === st).reduce((a, x) => a + Number(x[f]), 0);
@@ -84,6 +85,7 @@ async function render() {
       <div class="card stat"><b>${eur(sum("held", "amount"))}</b><span>Held in escrow now</span></div>
       <div class="card stat"><b>${eur(sum("released", "kodu_fee"))}</b><span>Kodu fees earned</span></div>
     </div>
+    <section class="card"><h2>Support inbox</h2>${supportInbox(support.data || [])}</section>
     <section class="card"><h2>Providers to check</h2>${providersTable(pending.data || [])}</section>
     <section class="card"><h2>Latest jobs</h2>${jobsTable(jobs.data || [])}</section>
   </main>`;
@@ -91,6 +93,15 @@ async function render() {
     b.disabled = true;
     const { error } = await sb.rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" });
     if (error) { alertBox(error.message); b.disabled = false; return; }
+    render();
+  });
+  app.querySelectorAll("form[data-reply]").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = f.reply.value.trim();
+    if (!body) return;
+    f.querySelector("button").disabled = true;
+    const { error } = await sb.from("support_messages").insert({ user_id: Number(f.dataset.reply), from_admin: true, kind: "support", body });
+    if (error) { alertBox(error.message); f.querySelector("button").disabled = false; return; }
     render();
   });
   app.querySelectorAll("[data-doc]").forEach((b) => b.onclick = async () => {
@@ -109,6 +120,22 @@ function providersTable(rows) {
     <td>${(r.verification_documents || []).map((d) => d.file_path ? `<button class="link" data-doc="${esc(d.file_path)}">${esc(d.doc_type)}</button>` : esc(d.doc_type)).join("<br>") || '<span class="muted">none uploaded</span>'}</td>
     <td><span class="pill pending">${esc(r.verification_status)}</span></td>
     <td><div class="row"><button class="ok" data-verify="${r.user_id}" data-ok="1">Approve</button><button class="no" data-verify="${r.user_id}" data-ok="0">Reject</button></div></td></tr>`).join("") + `</table>`;
+}
+
+function supportInbox(rows) {
+  if (!rows.length) return `<p class="muted">No messages yet. Support chats, reports and deletion requests from the app appear here.</p>`;
+  const threads = new Map();
+  rows.forEach((m) => { if (!threads.has(m.user_id)) threads.set(m.user_id, []); threads.get(m.user_id).push(m); });
+  const label = { report: "Report", deletion: "Deletion request" };
+  return [...threads.entries()].sort((a, b) => new Date(b[1].at(-1).created_at) - new Date(a[1].at(-1).created_at)).map(([uid, msgs]) => {
+    const u = msgs[0].users || {};
+    const waiting = !msgs.at(-1).from_admin;
+    return `<div style="border-top:1px solid var(--line);padding:14px 0">
+      <div class="row" style="justify-content:space-between;align-items:center"><b>${esc(u.full_name || "User " + uid)} <span class="muted">· ${esc(u.role || "")}</span></b>${waiting ? '<span class="pill pending">Needs reply</span>' : '<span class="pill">Answered</span>'}</div>
+      ${msgs.map((m) => `<p style="margin:8px 0 0;${m.from_admin ? "padding-left:24px;color:var(--green)" : ""}">${m.kind !== "support" ? `<span class="pill held">${label[m.kind]}${m.about ? ": " + esc(m.about) : ""}</span> ` : ""}${m.from_admin ? "<b>Kodu:</b> " : ""}${esc(m.body)} <span class="muted" style="font-size:12px">${new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></p>`).join("")}
+      <form data-reply="${uid}" class="row" style="margin-top:10px"><input name="reply" placeholder="Reply as Kodu support" style="flex:1"><button class="ok" type="submit">Send</button></form>
+    </div>`;
+  }).join("");
 }
 
 function jobsTable(rows) {

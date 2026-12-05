@@ -415,7 +415,7 @@ payout:()=>`${bar(6,6)}${head("Where should we pay you?","Kodu holds each paymen
 pdone:()=>`<div class="col center" style="margin:auto;width:100%;gap:18px"><div style="width:120px;height:120px;border-radius:60px;background:var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ico("check","#0E5A4C",56)}</div>
 <h2>You are almost live, ${esc(S.name.split(" ")[0]||"")}</h2><p class="sub">We are checking your ID and licence. Most providers are approved within 24 hours.</p>
 <div class="card" style="text-align:left;padding:4px 16px;margin-top:10px">${[["Account","ok","Done"],["Identity check","rev","In review"],["Licence check","rev","In review"],["Payout","ok","Done"]].map(([a,k,t])=>`<div class="row between" style="padding:12px 0;border-bottom:1px solid #EDE8DF;font-size:15px"><span>${a}</span><span class="pill ${k}">${t}</span></div>`).join("")}</div></div>
-<div class="foot"><button class="btn p" data-act="soon">Set my availability</button><button class="btn s" data-act="soon">Preview my profile</button><p class="center"><button class="link" data-act="logout">Log out</button></p></div>`,
+<div class="foot"><button class="btn p" data-act="pstart">Set my availability</button><button class="btn s" data-act="ppreview">Preview my profile</button><p class="center"><button class="link" data-act="logout">Log out</button></p></div>`,
 
 edone:()=>`<div class="col center" style="margin:auto;width:100%"><div style="width:120px;height:120px;border-radius:60px;background:var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ico("home","#0E5A4C",56)}</div>
 <h2>Welcome to Kodu, ${esc(S.name.split(" ")[0]||"")}</h2><p class="sub">You will see providers who speak ${Object.keys(S.langs).join(", ")||"your languages"} first, and chat with everyone else through translation.</p>
@@ -480,7 +480,7 @@ document.addEventListener("click",e=>{
   if(a==="langsNext"){if(!Object.keys(S.langs).length){err={langs:"Add at least one language"};render();return}if(S.loggedIn){save();goBack();return}go(S.role==="provider"?"verify":"home");return}
   if(a==="skipHome"){S.loggedIn=true;save();go("edone");return}
   if(a==="submitDocs"){S.licState=S.licState==="rejected"?"review":S.licState;S.verifyLater=false;const vf=document.querySelector("form[data-form=vat]");if(vf)readForm(vf);err={};if(!(S.docs.Front&&S.docs.Back&&S.docs.Selfie))err.docs="Add front, back and a selfie to continue";if(S.vat&&!/^EE\d{9}$/.test(S.vat.replace(/\s+/g,"").toUpperCase()))err.vat="Enter a valid number, EE followed by nine digits";if(S.entity==="Company (OÜ)"&&!S.vat)err.vat="Companies need a VAT number";if(err.docs||err.vat){render();return}S.vat=S.vat.replace(/\s+/g,"").toUpperCase();if(S.loggedIn){goBack();return}go("payout");return}
-  if(a==="soon"){toast("That screen is built next");return}
+  if(a==="soon"){go("help");return}
   if(a==="skip"){skipStep();return}
   if(a==="logout"){try{localStorage.removeItem("kodu.proto."+S.role)}catch(e){}S=blank();save();history=[];go("welcome");return}
 });

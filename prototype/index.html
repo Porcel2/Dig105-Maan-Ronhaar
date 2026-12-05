@@ -415,7 +415,7 @@ payout:()=>`${bar(6,6)}${head("Where should we pay you?","Kodu holds each paymen
 pdone:()=>`<div class="col center" style="margin:auto;width:100%;gap:18px"><div style="width:120px;height:120px;border-radius:60px;background:var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ico("check","#0E5A4C",56)}</div>
 <h2>You are almost live, ${esc(S.name.split(" ")[0]||"")}</h2><p class="sub">We are checking your ID and licence. Most providers are approved within 24 hours.</p>
 <div class="card" style="text-align:left;padding:4px 16px;margin-top:10px">${[["Account","ok","Done"],["Identity check","rev","In review"],["Licence check","rev","In review"],["Payout","ok","Done"]].map(([a,k,t])=>`<div class="row between" style="padding:12px 0;border-bottom:1px solid #EDE8DF;font-size:15px"><span>${a}</span><span class="pill ${k}">${t}</span></div>`).join("")}</div></div>
-<div class="foot"><button class="btn p" data-act="soon">Set my availability</button><button class="btn s" data-act="soon">Preview my profile</button><p class="center"><button class="link" data-act="logout">Log out</button></p></div>`,
+<div class="foot"><button class="btn p" data-act="pstart">Set my availability</button><button class="btn s" data-act="ppreview">Preview my profile</button><p class="center"><button class="link" data-act="logout">Log out</button></p></div>`,
 
 edone:()=>`<div class="col center" style="margin:auto;width:100%"><div style="width:120px;height:120px;border-radius:60px;background:var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ico("home","#0E5A4C",56)}</div>
 <h2>Welcome to Kodu, ${esc(S.name.split(" ")[0]||"")}</h2><p class="sub">You will see providers who speak ${Object.keys(S.langs).join(", ")||"your languages"} first, and chat with everyone else through translation.</p>
@@ -480,7 +480,7 @@ document.addEventListener("click",e=>{
   if(a==="langsNext"){if(!Object.keys(S.langs).length){err={langs:"Add at least one language"};render();return}if(S.loggedIn){save();goBack();return}go(S.role==="provider"?"verify":"home");return}
   if(a==="skipHome"){S.loggedIn=true;save();go("edone");return}
   if(a==="submitDocs"){S.licState=S.licState==="rejected"?"review":S.licState;S.verifyLater=false;const vf=document.querySelector("form[data-form=vat]");if(vf)readForm(vf);err={};if(!(S.docs.Front&&S.docs.Back&&S.docs.Selfie))err.docs="Add front, back and a selfie to continue";if(S.vat&&!/^EE\d{9}$/.test(S.vat.replace(/\s+/g,"").toUpperCase()))err.vat="Enter a valid number, EE followed by nine digits";if(S.entity==="Company (OÜ)"&&!S.vat)err.vat="Companies need a VAT number";if(err.docs||err.vat){render();return}S.vat=S.vat.replace(/\s+/g,"").toUpperCase();if(S.loggedIn){goBack();return}go("payout");return}
-  if(a==="soon"){toast("That screen is built next");return}
+  if(a==="soon"){go("help");return}
   if(a==="skip"){skipStep();return}
   if(a==="logout"){try{localStorage.removeItem("kodu.proto."+S.role)}catch(e){}S=blank();save();history=[];go("welcome");return}
 });
@@ -715,7 +715,7 @@ const badge=b=>{const m={"Verified ID":["shield","#0E5A4C","#fff"],"Licensed":["
 const why=p=>{const s=speaks(p);return s?`<b style="color:var(--green)">Speaks ${LNAME[s[0]]} ${s[1]}</b>`:`<b style="color:var(--green)">Translated chat</b>`};
 const pcard=(p,compact)=>`<button class="pc" data-open="${p.id}"><span class="row" style="gap:12px;width:100%">${av(p)}<span style="flex:1;min-width:0;text-align:left"><span class="row" style="gap:6px"><b style="font-family:Sora,sans-serif;font-size:17px">${p.name}</b>${ico("shield","#0E5A4C",16)}</span><span class="muted" style="display:block;font-size:14px">${p.trade}  ·  ${p.area}</span>${stars(p.rating,p.reviews)}</span><span style="text-align:right;flex-shrink:0"><b style="font-family:Sora,sans-serif;font-size:18px;display:block">€${p.pricing==="job"?p.jobPrice:p.rate}</b><span class="muted" style="font-size:12px">${p.pricing==="job"?"per job":"per hour"}</span></span></span><span class="row wrap" style="gap:6px;width:100%">${p.langs.slice(0,3).map(lchip).join("")}</span>${compact?"":`<span class="row between" style="width:100%"><span class="muted">${why(p)}  ·  Replies in ~${p.reply}</span><span class="btn g sm" style="height:36px;padding:0 16px">View</span></span>`}</button>`;
 const nav=a=>{const n=Object.values(S.chats).filter(c=>c.unread).length;return `<nav class="bnav">${[["ehome","search","Search"],["bookings","calendar","Bookings"],["chats","chat","Chats"],["me","user","Profile"]].map(([r,i,l])=>`<button data-nav="${r}" class="${a===r?"on":""}" aria-current="${a===r?"page":"false"}"><span class="pil">${ico(i,"#16201D",22)}${r==="chats"&&n?`<span class="nb">${n}</span>`:""}</span><span>${l}</span></button>`).join("")}</nav>`};
-const topbar=()=>`<div class="row between" style="height:48px"><div class="row" style="gap:8px">${mark(28,"#F6F2EA")}<span style="font-family:Sora,sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em">kodu</span></div><button class="chip" style="height:40px" data-act="soon" aria-label="Change language">${ico("globe","#16201D",18)} ${myLang()}</button></div>`;
+const topbar=()=>`<div class="row between" style="height:48px"><div class="row" style="gap:8px">${mark(28,"#F6F2EA")}<span style="font-family:Sora,sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em">kodu</span></div><button class="chip" style="height:40px" data-go="langpick" aria-label="Change your language">${ico("globe","#16201D",18)} ${myLang()}</button></div>`;
 const sbar=(q,active)=>`<form data-form="search" class="in" style="border-radius:26px;height:52px">${ico("search","#56605C",20)}<input name="q" placeholder="Plumber, electrician, painter…" value="${esc(q)}" autocomplete="off"><button type="button" class="ib" data-go="filters" aria-label="Filters" style="width:36px;height:36px;margin-right:-8px;position:relative;background:var(--ivory);border:none">${ico("filter","#16201D",20)}${active?`<span class="nb" style="position:absolute;top:-4px;right:-4px">${active}</span>`:""}</button></form>`;
 const hrow=inner=>`<div class="hwrap"><button class="harr prev" data-hs="prev" aria-label="Scroll back">${ico("back","#16201D",18)}</button><div class="hscroll">${inner}</div><button class="harr next" data-hs="next" aria-label="Scroll forward"><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#16201D",18)}</span></button></div>`;
 const chatList=(list,active)=>`<div class="col clist" style="gap:0">${list.map(c=>{const p=find(c.pid);const lm=c.msgs[c.msgs.length-1];const last={when:lm.when||"",text:lm.text||(lm.quote?"Quote: "+money(quote(S.jobs2.find(x=>x.id===lm.quote)).total):"")};return `<button class="row citem ${active===p.id?"on":""}" data-chat="${p.id}">${av(p,48)}<span style="flex:1;min-width:0"><span class="row between"><b>${p.name}</b><span class="muted" style="font-size:12px">${last.when}</span></span><span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${c.unread?"color:var(--ink);font-weight:700":""}">${esc(last.text)}</span></span>${c.unread?`<span class="nb">${c.unread}</span>`:""}</button>`}).join("")}</div>`;
@@ -755,7 +755,7 @@ ${sh(`Popular in ${S.f.city}`,"See all",'data-act="seeall"')}${hrow(popular.map(
 <div class="row" style="gap:10px">${[["shield","Verified ID","Every provider checked"],["lock","Escrow","Pay when it is done"],["globe",langsHere+" languages","Chat translates the rest"]].map(([i,t,s])=>`<div class="card" style="flex:1;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span class="eic" style="width:34px;height:34px;border-radius:10px">${ico(i,"#16201D",18)}</span><b style="font-size:13px;line-height:1.2">${t}</b><span class="muted" style="font-size:11px;line-height:1.3">${s}</span></div>`).join("")}</div>
 ${sh(`Speak ${myLangs().slice(0,2).map(c=>LNAME[c]).join(" or ")} near you`,"See all",'data-act="seeall"')}<div class="col grid2" style="gap:12px">${near.length?near.map(p=>pcard(p,true)).join(""):`<p class="muted">No providers speak ${LNAME[myLang()]} yet. Everyone else is one translated chat away.</p>`}</div>
 ${recent.length?`${sh("Recently viewed","")}${hrow(recent.map(mini).join(""))}`:""}
-<div class="card" style="background:var(--mint);border:none;display:flex;gap:12px;align-items:center"><span class="eic" style="width:48px;height:48px;background:#fff;border-radius:14px">${ico("star","#16201D",22)}</span><span style="flex:1"><b style="font-size:15px;display:block">Know a good tradesperson?</b><span class="muted" style="font-size:13px">Invite them to Kodu and get €10 off your next job.</span></span><button class="btn s sm" style="height:40px;border-color:var(--ink)" data-act="soon">Invite</button></div>
+<div class="card" style="background:var(--mint);border:none;display:flex;gap:12px;align-items:center"><span class="eic" style="width:48px;height:48px;background:#fff;border-radius:14px">${ico("star","#16201D",22)}</span><span style="flex:1"><b style="font-size:15px;display:block">Know a good tradesperson?</b><span class="muted" style="font-size:13px">Send them a link to join Kodu as a provider.</span></span><button class="btn s sm" style="height:40px;border-color:var(--ink)" data-act="invite">Invite</button></div>
 <div style="height:12px"></div>${nav("ehome")}`},
 
 search:()=>{ensure();const r=results();return `<div class="row" style="gap:10px"><button class="ib" data-go="back" aria-label="Back">${ico("back")}</button><div style="flex:1">${sbar(S.q||S.cat,activeFilters())}</div></div>
@@ -870,7 +870,7 @@ chat:()=>{ensure();const p=find(S.view);const c=S.chats[p.id];c.unread=0;const p
 <div style="height:12px" class="nodk"></div><div class="qr">${["What time works for you?","Can you bring the parts?","The door code is 2210","Thank you!"].map(t=>`<button class="chip" data-qr="${t}">${t}</button>`).join("")}</div><form data-form="msg" class="cta" style="gap:8px"><button type="button" class="ib" data-act="attach" aria-label="Attach photo">${ico("plus","#16201D",20)}</button><div class="in" style="flex:1;border-radius:22px;height:44px"><input name="msg" placeholder="Write in ${LNAME[myLang()]}…" autocomplete="off"></div><button class="ib" type="submit" style="background:var(--green);border:none" aria-label="Send">${ico("send","#fff",20)}</button></form></div></div><div class="dk">${nav("chats")}</div>`},
 
 me:()=>{ensure();return `${topbar()}<div class="row" style="gap:14px">${selfAv((S.name||"S R").split(" ").map(x=>x[0]).join("").slice(0,2),"var(--ink)","#fff")}<span><h2 style="font-size:22px">${esc(S.name||"Sofia Ramírez")}</h2><span class="muted">${esc(S.email||"")}</span><span class="row wrap" style="gap:6px;margin-top:6px">${Object.entries(S.langs).map(lchip).join("")}</span></span></div>
-<div class="card" style="padding:4px 16px">${[["globe","Language and translation",`App in ${LNAME[myLang()]}, chat translated`],["pin","Home",esc(S.address||"Not set")+(S.landlord?"  ·  Landlord: "+esc(S.llName||"not added"):"")],["lock","Payment methods","Visa ending 4421"],["shield","Verification","Email and phone confirmed"],["star","Saved providers",S.saved.length+" saved"],["user","Privacy and data","Download or delete your data"],["chat","Help centre","Questions, safety and policies"],["shield","Legal","Terms, privacy, cookies"]].map(([i,t,s])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${t==="Help centre"?'data-go="help"':t==="Legal"?'data-legal="terms"':t==="Privacy and data"?'data-legal="privacy"':t==="Saved providers"?'data-go="saved"':'data-act="soon"'}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
+<div class="card" style="padding:4px 16px">${[["globe","Language and translation",`App in ${LNAME[myLang()]}, chat translated`],["pin","Home",esc(S.address||"Not set")+(S.landlord?"  ·  Landlord: "+esc(S.llName||"not added"):"")],["lock","Payment methods",(S.payMethod||"Visa")+" selected first"],["shield","Verification",S.phone?"Email confirmed, phone added":"Email confirmed"],["star","Saved providers",S.saved.length+" saved"],["user","Privacy and data","Download or delete your data"],["chat","Help centre","Questions, safety and support chat"],["shield","Legal","Terms, privacy, cookies"]].map(([i,t,s])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${t==="Help centre"?'data-go="help"':t==="Legal"?'data-legal="terms"':t==="Privacy and data"?'data-go="kprivacy"':t==="Saved providers"?'data-go="saved"':t==="Language and translation"?'data-go="langpick"':t==="Home"?'data-go="homeinfo"':t==="Payment methods"?'data-go="paymethods"':t==="Verification"?'data-go="verifyme"':'data-go="help"'}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
 <div class="row between" style="font-size:15px"><span>Show originals under translations</span><button class="tog ${S.showOrig===false?"":"on"}" data-act="togOrig" role="switch" aria-checked="${S.showOrig!==false}"></button></div>
 <button class="btn p" data-switch="provider">Switch to the provider app</button><button class="btn s" data-act="logout">Log out</button><p class="muted center">Kodu prototype  ·  v0.2</p>
 <div style="height:12px"></div>${nav("me")}`}
@@ -1007,7 +1007,7 @@ function pensure(){
 }
 const pchatList=(list,active)=>`<div class="col clist" style="gap:0">${list.map(c=>{const e=ex(c.eid);const lm=c.msgs[c.msgs.length-1];const last={when:lm.when||"",text:lm.text||(lm.quote?"Your quote: "+money(pq(S.pjobs.find(x=>x.id===lm.quote)).gross):"")};return `<button class="row citem ${active===e.id?"on":""}" data-pchat="${e.id}">${exav(e,48)}<span style="flex:1;min-width:0"><span class="row between"><b>${e.name}</b><span class="muted" style="font-size:12px">${last.when||""}</span></span><span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${c.unread?"color:var(--ink);font-weight:700":""}">${esc(last.text)}</span></span>${c.unread?`<span class="nb">${c.unread}</span>`:""}</button>`}).join("")}</div>`;
 const pnav=a=>{const n=Object.values(S.pchats).filter(c=>c.unread).length;const nr=S.pjobs.filter(j=>j.status==="new").length;return `<nav class="bnav">${[["phome","home","Home"],["pjobs","calendar","Jobs"],["pchats","chat","Chats"],["pearn","lock","Earnings"],["pme","user","Profile"]].map(([r,i,l])=>`<button data-nav="${r}" class="${a===r?"on":""}"><span class="pil">${ico(i,"#16201D",22)}${r==="pchats"&&n?`<span class="nb">${n}</span>`:""}${r==="pjobs"&&nr?`<span class="nb">${nr}</span>`:""}</span><span>${l}</span></button>`).join("")}</nav>`};
-const ptop=()=>`<div class="row between" style="height:48px"><div class="row" style="gap:8px">${mark(28,"#F6F2EA")}<span style="font-family:Sora,sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em">kodu</span><span class="pill" style="background:var(--mint);color:var(--ink)">Provider</span></div><button class="chip" style="height:40px" data-act="soon" aria-label="Change language">${ico("globe","#16201D",18)} ${pNative()}</button></div>`;
+const ptop=()=>`<div class="row between" style="height:48px"><div class="row" style="gap:8px">${mark(28,"#F6F2EA")}<span style="font-family:Sora,sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em">kodu</span><span class="pill" style="background:var(--mint);color:var(--ink)">Provider</span></div><button class="chip" style="height:40px" data-go="langpick" aria-label="Change your language">${ico("globe","#16201D",18)} ${pNative()}</button></div>`;
 const reqcard=j=>{const e=ex(j.eid);const sp=pSpeaks(e);return `<button class="pc" data-preq="${j.id}" style="gap:10px"><span class="row between" style="width:100%"><b style="font-family:Sora,sans-serif;font-size:17px;text-align:left">${esc(j.title)}</b>${ppill(j.status)}</span><span class="row" style="gap:10px;width:100%">${exav(e,36)}<span class="muted" style="text-align:left;flex:1">${e.name}  ·  ${e.area}<br>${j.day} ${j.slot}  ·  ${sp?`<b style="color:var(--green)">speaks ${LNAME[sp[0]]}</b>`:`<b style="color:var(--green)">translated from ${LNAME[e.lang]}</b>`}</span><span class="muted" style="font-size:12px">${j.ago}</span></span>${j.status==="new"?`<span class="row wrap" style="gap:6px"><span class="chip" style="height:26px;font-size:12px">${ico("pin","#16201D",13)}${km(e).toFixed(1)} km</span>${j.urgency?`<span class="pill ${URG[j.urgency]}">${j.urgency}</span>`:""}${j.proposed?`<span class="pill gray">New time proposed</span>`:""}</span>`:""}</button>`};
 const sortReq=l=>{const s=S.rsort||"Urgent first";return [...l].sort(s==="Nearest"?(a,b)=>km(ex(a.eid))-km(ex(b.eid)):s==="Urgent first"?(a,b)=>((b.urgency==="Urgent")-(a.urgency==="Urgent"))||km(ex(a.eid))-km(ex(b.eid)):()=>0)};
 const demo=inner=>`<div class="demo"><span class="demotag">Demo controls · not part of the app</span><div class="row wrap" style="gap:8px">${inner}</div></div>`;
@@ -1093,7 +1093,7 @@ ${provPortBlock()}
 ${provMenuBlock()}
 ${provPolicyBlock()}
 <div class="card col"><div class="row between"><b>Languages</b><button class="link" style="font-size:14px" data-go="langs">Edit</button></div><div class="row wrap" style="gap:6px">${Object.entries(S.langs).map(([c,l])=>`<span class="lc on"><b>${c}</b> <span>${l}</span></span>`).join("")}</div><span class="muted">Expats filter on these at B2 or better. Everything else is translated.</span></div>
-<div class="card" style="padding:4px 16px">${[["star","Reviews",`${(S.rating||4.9).toFixed(1)} from ${S.reviews||127} reviews  ·  reply to customers`,"previews"],["sparkle","Insights","Demand, prices and quote acceptance","pinsights"],["check","Trade and jobs",`${pTrade()}  ·  ${(S.jobs||[]).length||3} job types`,"trade"],["pin","Areas you cover",esc(S.areas||"Kesklinn, Kalamaja"),"trade"],["shield","Verification",(S.verified?"ID and licence verified":"In review, usually 24 h")+(S.vat?"  ·  VAT "+esc(S.vat):""),"verify"],["lock","Payout",`${S.payout||"Weekly payout"}  ·  ${esc((S.iban||"EE38 2200 2210 2014 5685").slice(-4))}`,"payout"],["chat","Help centre","Questions, safety and policies","help"],["user","Privacy and data","Download or delete your data",""],["shield","Legal","Provider agreement, terms, privacy","__legal"]].map(([i,t,s,g])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${g==="__legal"?'data-legal="provider"':g?`data-go="${g}"`:'data-act="soon"'}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
+<div class="card" style="padding:4px 16px">${[["star","Reviews",`${(S.rating||4.9).toFixed(1)} from ${S.reviews||127} reviews  ·  reply to customers`,"previews"],["sparkle","Insights","Demand, prices and quote acceptance","pinsights"],["check","Trade and jobs",`${pTrade()}  ·  ${(S.jobs||[]).length||3} job types`,"trade"],["pin","Areas you cover",esc(S.areas||"Kesklinn, Kalamaja"),"trade"],["shield","Verification",(S.verified?"ID and licence verified":"In review, usually 24 h")+(S.vat?"  ·  VAT "+esc(S.vat):""),"verify"],["lock","Payout",`${S.payout||"Weekly payout"}  ·  ${esc((S.iban||"EE38 2200 2210 2014 5685").slice(-4))}`,"payout"],["chat","Help centre","Questions, safety and policies","help"],["user","Privacy and data","Download or delete your data","kprivacy"],["shield","Legal","Provider agreement, terms, privacy","__legal"]].map(([i,t,s,g])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${g==="__legal"?'data-legal="provider"':`data-go="${g||"help"}"`}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
 <button class="btn p" data-switch="expat">Switch to the expat app</button><button class="btn s" data-act="pswitch">Preview my profile as an expat sees it</button>
 <button class="btn s" data-act="logout">Log out</button><p class="muted center">Kodu prototype  ·  provider v0.1</p>
 <div style="height:12px"></div>${pnav("pme")}`}
@@ -1211,7 +1211,7 @@ SCREENS.pdone=()=>{const lic=S.licState||"review";const rows=[["Account","ok","D
 <h2>${S.verifyLater?"Your account is ready":"You are almost live"}, ${esc(pFirst())}</h2><p class="sub">${S.verifyLater?"Look around and quote on requests. Verify your ID when you are ready; customers can book you once it is checked.":"We are checking your ID and licence. Most providers are approved within 24 hours."}</p>
 <div class="card" style="text-align:left;padding:4px 16px">${rows.map(([a,k,t])=>`<div class="row between" style="padding:12px 0;border-bottom:1px solid #EDE8DF;font-size:15px"><span>${a}</span><span class="pill ${k}">${t}</span></div>`).join("")}</div>
 ${lic==="rejected"?`<div class="note" style="background:#F9DED3;text-align:left">${ico("shield","#16201D",16)}<span><b>Licence photo was unreadable.</b> The register number could not be matched. Upload a sharper photo of the whole licence; your ID check is not affected.</span></div><button class="btn p" data-go="verify">Upload licence again</button>`:`<p class="muted" style="text-align:left">If a check fails, we email you the reason and you can upload a new document from here. Nothing else needs to be done again.</p>`}</div>
-<div class="foot"><button class="btn p" data-act="pstart">Set my availability</button><button class="btn s" data-nav="phome">Go to my dashboard</button></div>
+<div class="foot"><button class="btn p" data-act="pstart">Set my availability</button><button class="btn s" data-act="ppreview">Preview my profile</button><button class="btn s" data-nav="phome">Go to my dashboard</button></div>
 ${lic!=="rejected"&&!S.verifyLater?demo(`<button class="btn s sm" data-act="licreject">Simulate a rejected licence</button>`):""}`};
 SCREENS.preceipt=()=>{const id=S.receiptId;const st=id==="statement";const j=st?null:S.pjobs.find(x=>x.id===id);const e=j?ex(j.eid):null;const q=j?pq(j):null;const rel=S.pjobs.filter(x=>x.status==="released");const tot=rel.reduce((a,x)=>a+pq(x).net,0)+S.payouts.reduce((a,x)=>a+x.amt,0);
  return `${bar()}<div class="receipt card col" style="gap:14px;padding:22px"><div class="row between"><span class="row" style="gap:8px">${mark(26,"#FFFFFF")}<b style="font-family:Sora,sans-serif;font-size:20px">kodu</b></span><span class="muted" style="text-align:right;font-size:12px">${st?"Earnings statement":"Receipt"}<br>${st?"1 Jan to 25 Oct 2026":"KD 2026 "+(j.id.replace(/\D/g,"").padStart(4,"0"))}</span></div>
@@ -1249,7 +1249,7 @@ ${tab==="policies"?"":`<div class="card row" style="gap:10px;align-items:flex-st
 document.addEventListener("click",e=>{const t=e.target.closest("[data-htab],[data-hpol],[data-act=helpmsg],[data-act=helpcall]");if(!t)return;e.stopPropagation();const d=t.dataset;
  if(d.htab){S.helpTab=d.htab;save();if(route!=="help")go("help");else{render();const s=document.querySelector(".screen");if(s)s.scrollTop=0}return}
  if(d.hpol){S.helpTab="policies";S.helpPol=d.hpol;save();if(route!=="help")go("help");else{render();const s=document.querySelector(".screen");if(s)s.scrollTop=0}return}
- if(d.act==="helpmsg"){toast("Support chat opens here in the real app");return}
+ if(d.act==="helpmsg"){go("support");return}
  if(d.act==="helpcall"){toast("In an emergency, leave the situation and call 112");return}},true);
 document.addEventListener("input",e=>{if(e.target.name!=="hq")return;const q=e.target.value.trim().toLowerCase();let n=0;
  document.querySelectorAll("details.hq").forEach(d=>{const hit=!q||d.textContent.toLowerCase().includes(q);d.style.display=hit?"":"none";if(hit)n++;if(q&&hit)d.open=true;if(!q)d.open=false});
@@ -2435,6 +2435,318 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       rerender();
     } catch (e) { err("start", e); }
   })();
+})();
+
+</script>
+<script>
+/* Kodu: the screens and actions that used to answer "That screen is built next".
+ *
+ *   langpick    your language: chat is translated into it and providers are matched by it
+ *   homeinfo    home address and landlord details (expat)
+ *   paymethods  the default way to pay at checkout (expat)
+ *   verifyme    what is verified on your account, and your phone number (expat)
+ *   kprivacy    download a copy of your data, or ask for your account to be deleted
+ *   support     a chat with Kodu support, answered by an admin on the admin page
+ *   reports     "Report" on a provider or chat goes to the same admin inbox
+ *   sharing     real links: share a provider profile (?p=<id>) and invite a tradesperson (?join=provider)
+ *   provider    "Set my availability" and "Preview my profile" after registration; Call opens the chat
+ *
+ * In a demo session (sample account, no backend) everything works in this browser only. */
+(() => {
+  const api = window.KoduAPI || {};
+  const sb = api.client || null;
+  const meNow = () => (window.KoduLive && window.KoduLive.me) || null;
+  const live = () => !!(sb && meNow());
+  const SITE = "https://kodu-neon.vercel.app/";
+  const LEVEL_TO_DB = { Native: "native", C2: "fluent", C1: "fluent", B2: "basic", B1: "basic", A2: "basic", A1: "basic" };
+  const isProv = () => S.role === "provider";
+  const ROW = "width:100%;gap:12px;padding:12px 0;border:none;border-bottom:1px solid #EDE8DF;background:none;font:inherit;font-size:16px;text-align:left";
+  const fail = (what, error) => { console.warn("[kodu more] " + what, error); toast(error && error.message ? error.message : "Could not " + what, "err"); };
+
+  // ---------- screens ----------
+  Object.assign(SCREENS, {
+    langpick: () => {
+      const cur = isProv() ? pNative() : myLang();
+      return `${bar()}${head("Your language", "Kodu translates messages, requests and quotes into this language, and shows you people who speak it.")}
+<div class="card" style="padding:4px 16px">${Object.keys(LNAME).map((c) => `<button class="row between" data-lang-pick="${c}" style="${ROW}"><span>${LNAME[c]}</span>${c === cur ? `<span class="pill ok">Your language</span>` : ""}</button>`).join("")}</div>
+<p class="muted" style="font-size:13px;margin-top:10px">Menus stay in English in this prototype. Everything people write to each other is translated.</p>`;
+    },
+
+    homeinfo: () => `${bar()}${head("Home", "Used for bookings, so providers know where to go. Only the district is shown before you book.")}
+<form class="col" data-form="homeinfo">
+<label class="f"><span class="l">Address</span><div class="in"><input name="address" placeholder="Street, number, flat, district" value="${esc(S.address || "")}" autocomplete="street-address"></div></label>
+<label class="row" style="gap:10px;font-size:15px;margin-top:6px"><input type="checkbox" name="landlord" ${S.landlord ? "checked" : ""}> My landlord arranges repairs</label>
+<label class="f"><span class="l">Landlord or agency name</span><div class="in"><input name="llName" value="${esc(S.llName || "")}" placeholder="Optional"></div></label>
+<label class="f"><span class="l">Landlord email</span><div class="in"><input name="llEmail" type="email" value="${esc(S.llEmail || "")}" placeholder="Optional"></div></label>
+<p class="muted" style="font-size:13px">If you add your landlord, Kodu can send them a copy of the quote and invoice.</p>
+<div class="foot"><button class="btn p" type="submit">Save</button></div></form>`,
+
+    paymethods: () => {
+      const cur = S.payMethod || "Visa";
+      const opts = [["Visa", "Card ending 4421", "VISA"], ["Apple Pay", "On this phone", "APPL"], ["Revolut", "Revolut Pay", "REV"]];
+      return `${bar()}${head("Payment methods", "Choose what is selected first when you pay. You can change it at checkout.")}
+<div class="card" style="padding:4px 16px">${opts.map(([t, s, b]) => `<button class="row" data-paydef="${t}" style="${ROW}"><span class="eic" style="width:48px;height:32px;border-radius:8px;font-size:11px;font-weight:700">${b}</span><span style="flex:1"><b style="display:block;font-size:15px">${t}</b><span class="muted" style="font-size:13px">${s}</span></span><span class="radio ${cur === t ? "on" : ""}"></span></button>`).join("")}</div>
+<div class="card" style="background:var(--mint);border:none;margin-top:10px;font-size:14px">Card details are typed straight into the payment provider's form at checkout; Kodu never sees or stores your card number. In this prototype every payment is a test payment and no card is charged.</div>`;
+    },
+
+    verifyme: () => {
+      const m = meNow();
+      const email = (m && m.email) || S.email || "";
+      return `${bar()}${head("Verification", "What Kodu has checked on your account. Providers see that you are verified, never your details.")}
+<div class="card" style="padding:4px 16px">
+<div class="row between" style="padding:12px 0;border-bottom:1px solid #EDE8DF"><span><b style="display:block;font-size:15px">Email</b><span class="muted" style="font-size:13px">${esc(email || "Not added")}</span></span><span class="pill ${email ? "ok" : "gray"}">${email ? "Confirmed" : "Missing"}</span></div>
+<div class="row between" style="padding:12px 0"><span><b style="display:block;font-size:15px">Phone</b><span class="muted" style="font-size:13px">${esc(S.phone || "Not added")}</span></span><span class="pill ${S.phone ? "ok" : "gray"}">${S.phone ? "Added" : "Optional"}</span></div></div>
+<form class="col" data-form="verifyme" style="margin-top:12px">
+<label class="f"><span class="l">Phone number</span><div class="in"><input name="phone" type="tel" inputmode="tel" placeholder="+372 5123 4567" value="${esc(S.phone || "")}" autocomplete="tel"></div></label>
+<p class="muted" style="font-size:13px">Your number is only shared with a provider on the day of a booked visit. Customers do not need an ID check; providers do.</p>
+<div class="foot"><button class="btn p" type="submit">Save phone number</button></div></form>`;
+    },
+
+    kprivacy: () => `${bar()}${head("Privacy and data", "Your data belongs to you. Download it or ask us to delete it at any time.")}
+<div class="card" style="padding:4px 16px">
+<button class="row" data-act="dlData" style="${ROW}"><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico("eye", "#16201D", 20)}</span><span style="flex:1"><b style="display:block;font-size:15px">Download my data</b><span class="muted" style="font-size:13px">Profile, languages, jobs, messages and payments as a file</span></span></button>
+<button class="row" data-legal="privacy" style="${ROW};border-bottom:none"><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico("shield", "#16201D", 20)}</span><span style="flex:1"><b style="display:block;font-size:15px">Privacy notice</b><span class="muted" style="font-size:13px">What we collect and why</span></span></button></div>
+<form class="col" data-form="kdelete" style="margin-top:14px">
+<h3 style="font-size:17px">Delete my account</h3>
+<p class="muted" style="font-size:14px">Open bookings and money held in escrow are settled first. We delete everything else within 30 days and email you when it is done.</p>
+<label class="f"><span class="l">Anything we should know? (optional)</span><textarea class="ta" name="delreason" style="min-height:70px">${esc(S.delReason || "")}</textarea></label>
+<div class="foot"><button class="btn s" type="submit" style="border-color:var(--terra);color:var(--terra)">Ask to delete my account</button></div></form>`,
+
+    support: () => {
+      const msgs = (S.supportMsgs || []).map((m) => `<div style="align-self:${m.mine ? "flex-end" : "flex-start"};max-width:82%;background:${m.mine ? "var(--green)" : "#fff"};color:${m.mine ? "#fff" : "var(--ink)"};border:${m.mine ? "none" : "1px solid var(--line)"};border-radius:18px;padding:10px 14px;font-size:15px">${m.kind && m.kind !== "support" ? `<b style="display:block;font-size:12px;opacity:.8">${m.kind === "report" ? "Report" : "Deletion request"}${m.about ? ": " + esc(m.about) : ""}</b>` : ""}${esc(m.text)}<span style="display:block;font-size:11px;opacity:.7;margin-top:4px">${esc(m.when || "")}</span></div>`).join("");
+      return `${bar()}${head("Kodu support", "A real person answers, usually within a few hours. Write in any language.")}
+<div class="col" style="gap:8px;margin:6px 0 12px">${msgs || `<p class="muted center" style="font-size:14px;margin:18px 0">Ask about a booking, a payment or anything else.</p>`}</div>
+<form class="row" data-form="supportmsg" style="gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0"><div class="in" style="flex:1;border-radius:22px;height:44px"><input name="smsg" placeholder="Write a message" autocomplete="off"></div><button class="ib" type="submit" style="background:var(--green);border:none" aria-label="Send">${ico("send", "#fff", 20)}</button></form>`;
+    },
+  });
+
+  // ---------- helpers ----------
+  const stamp = (iso) => { const d = iso ? new Date(iso) : new Date(); return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+  const clean = (v) => String(v || "").replace(/</g, "‹").replace(/>/g, "›").replace(/"/g, "”");
+
+  async function shareLink(url, title, text) {
+    try {
+      if (navigator.share) { await navigator.share({ title, text, url }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied: " + url.replace("https://", "")); }
+    catch (e) { window.prompt("Copy this link", url); }
+  }
+
+  async function saveLanguages() {
+    if (!live()) return;
+    const r = await api.setLanguages(Object.entries(S.langs).map(([code, lvl]) => ({ code, level: LEVEL_TO_DB[lvl] || "basic" })));
+    if (r && r.error) fail("save your language", r.error);
+  }
+
+  async function loadSupport() {
+    const m = meNow();
+    if (!live()) return;
+    const { data, error } = await sb.from("support_messages").select("id, from_admin, kind, about, body, created_at").eq("user_id", m.id).order("created_at");
+    if (error) return fail("load support messages", error);
+    S.supportMsgs = data.map((x) => ({ id: x.id, mine: !x.from_admin, kind: x.kind, about: clean(x.about), text: clean(x.body), when: stamp(x.created_at) }));
+    save();
+    if (route === "support") render();
+  }
+
+  let supportChannel = null;
+  function listenSupport() {
+    const m = meNow();
+    if (!live() || supportChannel) return;
+    supportChannel = sb.channel("support-" + m.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages", filter: "user_id=eq." + m.id }, (p) => {
+        const x = p.new;
+        if ((S.supportMsgs || []).some((y) => y.id === x.id)) return;
+        (S.supportMsgs = S.supportMsgs || []).push({ id: x.id, mine: !x.from_admin, kind: x.kind, about: clean(x.about), text: clean(x.body), when: stamp(x.created_at) });
+        save();
+        if (x.from_admin) toast("Kodu support replied");
+        if (route === "support") render();
+      }).subscribe();
+  }
+
+  async function sendSupport(kind, body, about) {
+    const m = meNow();
+    if (!live()) {
+      (S.supportMsgs = S.supportMsgs || []).push({ mine: true, kind, about, text: body, when: stamp() });
+      S.supportMsgs.push({ mine: false, kind: "support", text: "Thanks! You are using the demo account, so this stays on this phone. Create an account to reach the Kodu team.", when: stamp() });
+      save();
+      return true;
+    }
+    const { data, error } = await sb.from("support_messages").insert({ user_id: m.id, kind, body: body.slice(0, 2000), about: about ? about.slice(0, 200) : null }).select("id, created_at").single();
+    if (error) { fail("send that", error); return false; }
+    (S.supportMsgs = S.supportMsgs || []).push({ id: data.id, mine: true, kind, about: clean(about), text: clean(body), when: stamp(data.created_at) });
+    save();
+    return true;
+  }
+
+  async function downloadData() {
+    const out = {
+      exported_at: new Date().toISOString(),
+      note: "Your Kodu data. In this prototype, payments are test payments.",
+      profile: { name: S.name, email: S.email, phone: S.phone || null, role: S.role, languages: S.langs, address: S.address || null, landlord: S.landlord ? { name: S.llName || null, email: S.llEmail || null } : null },
+    };
+    if (live()) {
+      const m = meNow();
+      const [u, l, j, s] = await Promise.all([
+        sb.from("users").select("id, full_name, city, district, role, login_method, created_at").eq("id", m.id).maybeSingle(),
+        sb.from("user_languages").select("language_code, level").eq("user_id", m.id),
+        api.myJobs(),
+        sb.from("support_messages").select("kind, about, body, from_admin, created_at").eq("user_id", m.id).order("created_at"),
+      ]);
+      out.account = u.data; out.languages = l.data;
+      out.jobs = j.data || [];
+      out.support = s.data || [];
+      out.messages = [];
+      for (const job of out.jobs) { const r = await api.messages(job.id); if (r.data) out.messages.push(...r.data); }
+    } else {
+      out.jobs = S.jobs2 || S.pjobs || [];
+    }
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "kodu-my-data.json" });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Your data is downloading");
+  }
+
+  // ---------- clicks (capture phase, before the screens' own handlers) ----------
+  window.addEventListener("click", async (e) => {
+    const t = e.target.closest && e.target.closest("[data-lang-pick],[data-paydef],[data-act]");
+    if (!t) return;
+    const d = t.dataset, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+
+    if (d.langPick) {
+      stop();
+      const c = d.langPick;
+      const rest = Object.entries(S.langs || {}).filter(([k]) => k !== c).map(([k, l]) => [k, l === "Native" ? "C2" : l]);
+      S.langs = Object.fromEntries([[c, "Native"], ...rest]);
+      save(); goBack(); toast("Your language is now " + LNAME[c]);
+      await saveLanguages();
+      return;
+    }
+    if (d.paydef) { stop(); S.payMethod = d.paydef; save(); render(); toast(d.paydef + " is now selected first"); return; }
+
+    switch (d.act) {
+      case "dlData": stop(); try { await downloadData(); } catch (x) { fail("prepare your data", x); } return;
+      case "invite": stop(); return shareLink(SITE + "?join=provider", "Join Kodu", "I use Kodu to find tradespeople in Tallinn. Join as a provider and get customers who write in their own language; Kodu translates.");
+      case "share": {
+        stop();
+        const p = find(S.view);
+        return shareLink(SITE + "?p=" + encodeURIComponent(S.view), p ? p.name + " on Kodu" : "Kodu", p ? `${p.name}, ${p.trade} in ${p.area}. Speaks ${p.langs.map(([c]) => LNAME[c] || c).join(", ")}.` : "");
+      }
+      case "pcall": {
+        stop();
+        const j = (S.pjobs || []).find((x) => x.id === S.preqId);
+        if (!j) return;
+        S.pview = j.eid; save(); go("pchat");
+        toast("Calls are not part of the prototype, so this opens the translated chat");
+        return;
+      }
+      case "ppreview": {
+        stop();
+        const name = pName();
+        const prev = {
+          id: "preview", name, ini: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(), bg: "#BFE3D6",
+          photo: S.photo, trade: pTrade(), cat: S.trade || "Handyman", city: "Tallinn", area: (S.areaD && S.areaD[0]) || "Tallinn",
+          pricing: S.pricing || "hour", jobPrice: Number(S.jobPrice) || 50, rate: Number(S.rate) || 40,
+          langs: Object.entries(S.langs || {}), badges: ["Verified ID"], rating: 0, reviews: 0, rel: 80, reply: "1 h",
+          bio: S.bio || "Tell customers about your work in Profile, About you.", tags: (S.menu || []).map((m) => m.name).slice(0, 5), revs: [],
+          slots: { Tue: ["10:00"], Wed: ["09:00"], Thu: ["14:00"] },
+        };
+        const i = P.findIndex((x) => x.id === "preview");
+        if (i >= 0) P[i] = prev; else P.push(prev);
+        if (typeof ensure === "function") ensure(); // the profile screen reads expat side lists
+        S.view = "preview"; S.previewing = true; save(); go("profile");
+        return;
+      }
+      case "sendReport": {
+        const tgt = S.reportTarget || {};
+        const ta = document.querySelector("textarea[name=rptext]");
+        const body = (S.rp || "Report") + (ta && ta.value.trim() ? ": " + ta.value.trim() : "");
+        // let the screen go back and thank the person, then file the report
+        setTimeout(() => sendSupport("report", body, tgt.name || "content").then((ok) => { if (ok && live()) toast("Report sent to the Kodu team"); }), 0);
+        return;
+      }
+    }
+  }, true);
+
+  // Forms
+  window.addEventListener("submit", async (e) => {
+    const f = e.target.closest && e.target.closest("form[data-form]");
+    if (!f) return;
+    const k = f.dataset.form;
+    if (!["homeinfo", "verifyme", "kdelete", "supportmsg"].includes(k)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const val = (n) => { const el = f.querySelector(`[name="${n}"]`); return el ? (el.type === "checkbox" ? el.checked : el.value.trim()) : ""; };
+
+    if (k === "homeinfo") {
+      Object.assign(S, { address: val("address"), landlord: val("landlord"), llName: val("llName"), llEmail: val("llEmail") });
+      save(); goBack(); toast("Home saved");
+      const district = (S.address.split(",")[2] || S.address.split(",")[1] || "").trim();
+      if (live() && district) { const r = await api.updateProfile({ district: district.slice(0, 60) }); if (r && r.error) fail("save your district", r.error); }
+      return;
+    }
+    if (k === "verifyme") {
+      const phone = val("phone");
+      if (phone && !/^\+?[0-9 ()-]{6,20}$/.test(phone)) { toast("That does not look like a phone number", "err"); return; }
+      S.phone = phone; save(); render(); toast(phone ? "Phone number saved" : "Phone number removed");
+      if (live()) { const r = await api.updateProfile({ phone: phone || null }); if (r && r.error) fail("save your phone number", r.error); }
+      return;
+    }
+    if (k === "kdelete") {
+      if (!window.confirm("Ask Kodu to delete your account and data?")) return;
+      const reason = val("delreason");
+      if (await sendSupport("deletion", reason || "Please delete my account and data.", null)) {
+        S.delReason = ""; save(); go("support");
+        toast(live() ? "Request sent. We will confirm by email within 30 days" : "Demo account: nothing to delete");
+      }
+      return;
+    }
+    if (k === "supportmsg") {
+      const text = val("smsg");
+      if (!text) return;
+      if (await sendSupport("support", text, null)) render();
+      const box = document.querySelector('input[name="smsg"]'); if (box) box.focus();
+    }
+  }, true);
+
+  // ---------- arriving from a shared link ----------
+  function openLink() {
+    const q = new URLSearchParams(location.search);
+    const p = q.get("p"), join = q.get("join");
+    if (!p && !join) return;
+    window.history.replaceState(null, "", location.pathname);
+    if (join === "provider" && !S.loggedIn) { S.role = "provider"; save(); go("account"); toast("Welcome! Create your provider account"); return; }
+    if (p) {
+      let tries = 0;
+      const show = () => {
+        if (typeof find === "function" && find(p)) {
+          if (S.role !== "expat") { S.role = "expat"; save(); }
+          if (typeof ensure === "function") ensure();
+          S.view = p; save(); go("profile");
+        } else if (++tries < 20) setTimeout(show, 300); // providers from the database load a moment later
+        else toast("That provider is not on Kodu any more", "err");
+      };
+      show();
+    }
+  }
+
+  // Preview banner on the provider's own profile preview
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return; queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (route === "profile" && S.view === "preview" && !document.getElementById("kodu-preview")) {
+        const scr = document.querySelector(".screen");
+        if (scr) scr.insertAdjacentHTML("afterbegin", `<div id="kodu-preview" class="card" style="background:var(--terra);color:#fff;border:none;margin-bottom:10px;font-size:14px"><b>Preview.</b> This is how customers see your profile once Kodu approves you.</div>`);
+      }
+      if (route !== "profile" && S.previewing) { S.previewing = false; const i = P.findIndex((x) => x.id === "preview"); if (i >= 0) P.splice(i, 1); if (S.view === "preview") S.view = ""; save(); }
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // Start: support thread for signed in users, then any shared link
+  const boot = () => { if (live()) { loadSupport(); listenSupport(); } };
+  setTimeout(boot, 2500); setInterval(() => { if (live() && !supportChannel) boot(); }, 5000);
+  setTimeout(openLink, 600);
 })();
 
 </script>

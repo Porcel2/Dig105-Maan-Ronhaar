@@ -16,7 +16,7 @@ ${tab==="policies"?"":`<div class="card row" style="gap:10px;align-items:flex-st
 document.addEventListener("click",e=>{const t=e.target.closest("[data-htab],[data-hpol],[data-act=helpmsg],[data-act=helpcall]");if(!t)return;e.stopPropagation();const d=t.dataset;
  if(d.htab){S.helpTab=d.htab;save();if(route!=="help")go("help");else{render();const s=document.querySelector(".screen");if(s)s.scrollTop=0}return}
  if(d.hpol){S.helpTab="policies";S.helpPol=d.hpol;save();if(route!=="help")go("help");else{render();const s=document.querySelector(".screen");if(s)s.scrollTop=0}return}
- if(d.act==="helpmsg"){toast("Support chat opens here in the real app");return}
+ if(d.act==="helpmsg"){go("support");return}
  if(d.act==="helpcall"){toast("In an emergency, leave the situation and call 112");return}},true);
 document.addEventListener("input",e=>{if(e.target.name!=="hq")return;const q=e.target.value.trim().toLowerCase();let n=0;
  document.querySelectorAll("details.hq").forEach(d=>{const hit=!q||d.textContent.toLowerCase().includes(q);d.style.display=hit?"":"none";if(hit)n++;if(q&&hit)d.open=true;if(!q)d.open=false});
