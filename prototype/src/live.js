@@ -671,7 +671,7 @@
           }
         }
         // Pay into escrow
-        if (act === "payNow" && me) {
+        if (act === "payNow" && me && !(window.KODU_CONFIG || {}).stripePublishableKey) { // with Stripe on, stripe.js takes over
           const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
           if (j && j.dbId && !j.dbPaid) {
             const { data: sent } = await sb.from("quotes").select("id, job_id, provider_id").eq("job_id", j.dbId).eq("status", "sent").order("sent_at", { ascending: false }).limit(1);
