@@ -337,23 +337,24 @@
   }
 
   // ---------- real providers: no scripted replies ----------
+  // Logged in to a real account, nobody answers by script, not even the sample providers.
   // Providers who registered in the live app ("u" ids) are real people: their replies and quotes
   // come from the database, so the prototype's scripted reply is switched off for them.
   const isRealProvider = (pid) => String(pid || "").startsWith("u");
   if (typeof window.providerReplies === "function") {
     const scripted = window.providerReplies;
-    window.providerReplies = function (pid) { if (isRealProvider(pid)) return; return scripted(pid); };
+    window.providerReplies = function (pid) { if (me || isRealProvider(pid)) return; return scripted(pid); };
   }
   // Customers who come from the database ("dbe" ids) are real people too: on the provider side
   // their replies, payments and time changes arrive from the database, never from a script.
   const isRealExpat = (eid) => String(eid || "").startsWith("dbe");
   if (typeof window.customerActs === "function") {
     const scriptedCustomer = window.customerActs;
-    window.customerActs = function (eid) { if (isRealExpat(eid)) return; return scriptedCustomer(eid); };
+    window.customerActs = function (eid) { if (me || isRealExpat(eid)) return; return scriptedCustomer(eid); };
   }
   if (typeof window.proposeReply === "function") {
     const scriptedPropose = window.proposeReply;
-    window.proposeReply = function (j) { if (j && isRealExpat(j.eid)) return; return scriptedPropose(j); };
+    window.proposeReply = function (j) { if (me || (j && isRealExpat(j.eid))) return; return scriptedPropose(j); };
   }
 
   // ---------- expat: jobs, quotes and chat history from the database ----------

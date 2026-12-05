@@ -15,17 +15,19 @@ async function preferredLanguage(db: ReturnType<typeof adminClient>, userId: num
 
 async function translate(text: string, from: string, to: string) {
   const key = (Deno.env.get("DEEPL_API_KEY") ?? Deno.env.get("DEEPL"));
-  if (from === to || !key || !DEEPL_SUPPORTED.has(to)) return { text, language: from };
+  if (from === to || !key || !DEEPL_SUPPORTED.has(to)) return { text, language: from, source: from };
   const host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
   const res = await fetch(`https://${host}/v2/translate`, {
     method: "POST",
     headers: { Authorization: `DeepL-Auth-Key ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ text: [text], target_lang: DEEPL_TARGET[to] ?? to.toUpperCase(),
-                           ...(DEEPL_SUPPORTED.has(from) ? { source_lang: from.toUpperCase() } : {}) }),
+    // No source language: DeepL detects it, so a quick reply typed in English on an
+    // Estonian account is still read correctly
+    body: JSON.stringify({ text: [text], target_lang: DEEPL_TARGET[to] ?? to.toUpperCase() }),
   });
-  if (!res.ok) return { text, language: from };
+  if (!res.ok) return { text, language: from, source: from };
   const out = await res.json();
-  return { text: out.translations[0].text as string, language: to };
+  const source = String(out.translations[0].detected_source_language || from).toLowerCase().slice(0, 2);
+  return { text: out.translations[0].text as string, language: to, source };
 }
 
 /** Health check for the database scheduler token: is DeepL set up and answering? Never returns the key. */
@@ -68,7 +70,7 @@ Deno.serve(async (req) => {
   const t = await translate(text.trim(), from, to);
 
   const { data: msg, error } = await db.from("messages").insert({
-    job_id, sender_id: me.id, original_text: text.trim(), original_language: from,
+    job_id, sender_id: me.id, original_text: text.trim(), original_language: t.source,
     translated_text: t.text, translated_language: t.language,
   }).select().single();
   if (error) return json({ error: error.message }, 500);
