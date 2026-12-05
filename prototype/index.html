@@ -1055,7 +1055,7 @@ const sortReq=l=>{const s=S.rsort||"Urgent first";return [...l].sort(s==="Neares
 const demo=inner=>`<div class="demo"><span class="demotag">Demo controls · not part of the app</span><div class="row wrap" style="gap:8px">${inner}</div></div>`;
 
 Object.assign(SCREENS,{
-phome:()=>{pensure();const news=S.pjobs.filter(j=>j.status==="new");const today=S.pjobs.filter(j=>j.status==="paid");const esc_=S.pjobs.filter(j=>j.status==="paid"||j.status==="done").reduce((a,j)=>a+pq(j).net-pq(j).deposit,0);const month=S.pjobs.filter(j=>j.status==="released").reduce((a,j)=>a+pq(j).net,0)+S.payouts[0].amt;
+phome:()=>{pensure();const news=S.pjobs.filter(j=>j.status==="new");const today=S.pjobs.filter(j=>j.status==="paid");const esc_=S.pjobs.filter(j=>j.status==="paid"||j.status==="done").reduce((a,j)=>a+pq(j).net-pq(j).deposit,0);const month=S.pjobs.filter(j=>j.status==="released").reduce((a,j)=>a+pq(j).net,0)+((S.payouts&&S.payouts[0]&&S.payouts[0].amt)||0);
  return `${ptop()}<div class="col" style="gap:4px"><h2>Tere, ${esc(pFirst())}</h2><p class="sub">${news.length?`${news.length} new ${news.length===1?"request":"requests"} waiting for a quote.`:"No new requests right now."}</p></div>
 <div class="row" style="gap:10px">${[[money(esc_),"in escrow"],[money(month),"this month"],[(S.rating??4.9).toFixed(1)+" ★",((S.reviews??127))+" reviews","previews"]].map(([v,l,g])=>`<${g?`button data-go="${g}"`:"div"} class="card" style="flex:1;padding:12px;text-align:center;font:inherit;color:inherit;${g?"cursor:pointer":""}"><b style="font-family:Sora,sans-serif;font-size:17px;display:block">${v}</b><span class="muted" style="font-size:12px">${l}</span></${g?"button":"div"}>`).join("")}</div>
 ${provInsightTeaser()}
