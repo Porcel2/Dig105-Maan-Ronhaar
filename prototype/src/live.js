@@ -757,6 +757,23 @@
   watch("click");
   watch("submit");
 
+  // Expat / Provider switch while a real account is logged in: the switch would open the sample
+  // provider or expat with scripted replies, which looks like the other test account but is not.
+  // Instead, log out and open the login screen so the real other account can be used.
+  window.addEventListener("click", async (e) => {
+    const t = e.target.closest && e.target.closest("[data-switch]");
+    if (!t || !me) return;
+    const to = t.dataset.switch;
+    if ((me.role === "provider" ? "provider" : "expat") === to) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    await api.signOut(); me = null; state.me = null; badge();
+    const role = to;
+    S = Object.assign(blank(), { role, loggedIn: false, email: to === "provider" ? "kodu.provider@example.com" : "kodu.customer@example.com" });
+    save(); history = [];
+    toast("Logged out. Log in as the " + (to === "provider" ? "provider" : "customer") + " account to see the other side");
+    go("login");
+  }, true);
+
   // Forgot password: real reset email (not for the sample accounts)
   window.addEventListener("click", async (e) => {
     const el = e.target.closest && e.target.closest('[data-act="forgot"]');
