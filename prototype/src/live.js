@@ -154,7 +154,7 @@
   async function loadProviders() {
     const { data, error } = await sb.from("provider_profiles")
       .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges, availability," +
-              "users!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
+              "users!provider_profiles_user_id_fkey!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
               "services(id, title, fixed_price, duration_min, category_id)")
       .eq("verification_status", "verified").limit(1000);
     if (error) return err("providers", error);

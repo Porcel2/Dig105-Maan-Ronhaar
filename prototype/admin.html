@@ -70,7 +70,7 @@ async function start() {
 async function render() {
   app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
   const [pending, jobs, pays, provCount, support, disputes] = await Promise.all([
-    sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
+    sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!provider_profiles_user_id_fkey!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
     sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(20),
     sb.from("payments").select("amount, kodu_fee, status"),
     sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),

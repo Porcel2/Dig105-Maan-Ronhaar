@@ -51,7 +51,7 @@
     searchProviders: guard(async (f = {}) => {
       let q = sb.from("provider_profiles").select(
         "user_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges, cancellation_policy, verification_status," +
-        "users!inner(full_name, city, district, user_languages(language_code, level))," +
+        "users!provider_profiles_user_id_fkey!inner(full_name, city, district, user_languages(language_code, level))," +
         "services!inner(id, title, fixed_price, duration_min, categories!inner(name))");
       if (f.category) q = q.eq("services.categories.name", f.category);
       if (f.city) q = q.eq("users.city", f.city);
@@ -70,7 +70,7 @@
       return { data: rows, error: null };
     }),
     provider: guard((userId) => sb.from("provider_profiles")
-      .select("*, users!inner(full_name, city, district, country_from), services(id, title, fixed_price, duration_min, category_id)")
+      .select("*, users!provider_profiles_user_id_fkey!inner(full_name, city, district, country_from), services(id, title, fixed_price, duration_min, category_id)")
       .eq("user_id", userId).single()),
     providerLanguages: guard((userId) => sb.from("user_languages").select("language_code, level").eq("user_id", userId)),
     providerReviews: guard((userId) => sb.from("reviews")
