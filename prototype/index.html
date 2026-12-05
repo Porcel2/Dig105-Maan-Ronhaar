@@ -589,7 +589,7 @@ const exDepositNote=(j,p)=>j.deposit&&j.materials?`<div class="note">${ico("wren
 Object.assign(SCREENS,{
 previews:()=>{pensure();svcEnsure();const dist=[[5,112],[4,11],[3,3],[2,1],[1,0]];const done=S.pjobs.filter(j=>j.status==="released");
  return `${bar()}${head("Reviews","Reply in your language. Kodu translates your reply for every reader.")}
-<div class="card row" style="gap:18px;align-items:center"><span class="col center" style="align-items:center;gap:2px"><b style="font-family:Sora,sans-serif;font-size:38px;line-height:1">${(S.rating||4.9).toFixed(1)}</b>${stars(5)}<span class="muted" style="font-size:12px">${S.reviews||127} reviews</span></span><span class="col" style="flex:1;gap:5px">${dist.map(([s,n])=>`<span class="row" style="gap:8px;font-size:12px"><span style="width:10px">${s}</span><span class="ibar" style="flex:1"><span style="width:${n/112*100}%"></span></span><span class="muted" style="width:24px;text-align:right">${n}</span></span>`).join("")}</span></div>
+<div class="card row" style="gap:18px;align-items:center"><span class="col center" style="align-items:center;gap:2px"><b style="font-family:Sora,sans-serif;font-size:38px;line-height:1">${(S.rating??4.9).toFixed(1)}</b>${stars(5)}<span class="muted" style="font-size:12px">${(S.reviews??127)} reviews</span></span><span class="col" style="flex:1;gap:5px">${dist.map(([s,n])=>`<span class="row" style="gap:8px;font-size:12px"><span style="width:10px">${s}</span><span class="ibar" style="flex:1"><span style="width:${n/112*100}%"></span></span><span class="muted" style="width:24px;text-align:right">${n}</span></span>`).join("")}</span></div>
 ${PREVS.map(([n,l,t,r,w],i)=>{const rep=S.revReplies[i];return `<div class="card col" style="gap:8px;padding:14px"><div class="row" style="gap:10px"><span style="width:36px;height:36px;border-radius:18px;background:var(--mint);display:inline-flex;align-items:center;justify-content:center;font-weight:700">${n[0]}</span><span style="flex:1"><b style="font-size:15px">${n}</b> <span class="muted">· wrote in ${l}</span><span class="muted" style="display:block;font-size:12px">${w}</span></span>${stars(r)}</div><p class="sub" style="font-size:14px">${t}</p>
 ${rep?`<div class="rreply"><b>Your reply  ·  ${esc(rep.when)}</b><span>${esc(rep.text)}</span><button class="link" style="font-size:13px;align-self:flex-start" data-sv="revedit" data-arg="${i}">Edit</button></div>`:S.replyOpen===i?`<form data-form="revreply" class="col" style="gap:8px"><div class="row wrap" style="gap:6px">${RTPL.map(x=>`<button type="button" class="chip" style="height:30px;font-size:12px" data-sv="revtpl" data-arg="${esc(x)}">${esc(x.split(",")[0])}</button>`).join("")}</div><textarea class="ta" name="rtext" placeholder="Write in ${LNAME[pNative()]}">${esc(S.replyDraft||"")}</textarea><div class="row" style="gap:8px"><button class="btn p sm" style="flex:1" type="submit">Post reply</button><button type="button" class="btn s sm" data-sv="revcancel">Cancel</button></div></form>`:`<button class="btn g sm" style="align-self:flex-start" data-sv="revopen" data-arg="${i}">${ico("chat","#16201D",16)}Reply publicly</button>`}</div>`}).join("")}
 <div class="col" style="gap:10px"><b style="font-family:Sora,sans-serif;font-size:17px">Rate your customers</b><p class="muted" style="margin-top:-4px">Private. Only Kodu sees these. Customers with repeated low ratings are reviewed by our team.</p><div class="card" style="padding:2px 14px">${done.slice(0,4).map(j=>{const e=ex(j.eid);const v=S.crates[j.id]||0;return `<div class="row" style="gap:10px;padding:10px 0;border-bottom:1px solid #EDE8DF">${exav(e,34)}<span style="flex:1;min-width:0"><b style="font-size:14px">${e.name}</b><span class="muted" style="display:block;font-size:12px">${esc(j.title)}</span></span><span class="row" style="gap:2px">${[1,2,3,4,5].map(s=>`<button class="cstar ${s<=v?"on":""}" data-sv="crate" data-arg="${j.id}:${s}" aria-label="${s} stars">★</button>`).join("")}</span></div>`}).join("")}</div></div>`},
@@ -1022,7 +1022,7 @@ const demo=inner=>`<div class="demo"><span class="demotag">Demo controls · not 
 Object.assign(SCREENS,{
 phome:()=>{pensure();const news=S.pjobs.filter(j=>j.status==="new");const today=S.pjobs.filter(j=>j.status==="paid");const esc_=S.pjobs.filter(j=>j.status==="paid"||j.status==="done").reduce((a,j)=>a+pq(j).net-pq(j).deposit,0);const month=S.pjobs.filter(j=>j.status==="released").reduce((a,j)=>a+pq(j).net,0)+S.payouts[0].amt;
  return `${ptop()}<div class="col" style="gap:4px"><h2>Tere, ${esc(pFirst())}</h2><p class="sub">${news.length?`${news.length} new ${news.length===1?"request":"requests"} waiting for a quote.`:"No new requests right now."}</p></div>
-<div class="row" style="gap:10px">${[[money(esc_),"in escrow"],[money(month),"this month"],[(S.rating||4.9).toFixed(1)+" ★",(S.reviews||127)+" reviews","previews"]].map(([v,l,g])=>`<${g?`button data-go="${g}"`:"div"} class="card" style="flex:1;padding:12px;text-align:center;font:inherit;color:inherit;${g?"cursor:pointer":""}"><b style="font-family:Sora,sans-serif;font-size:17px;display:block">${v}</b><span class="muted" style="font-size:12px">${l}</span></${g?"button":"div"}>`).join("")}</div>
+<div class="row" style="gap:10px">${[[money(esc_),"in escrow"],[money(month),"this month"],[(S.rating??4.9).toFixed(1)+" ★",((S.reviews??127))+" reviews","previews"]].map(([v,l,g])=>`<${g?`button data-go="${g}"`:"div"} class="card" style="flex:1;padding:12px;text-align:center;font:inherit;color:inherit;${g?"cursor:pointer":""}"><b style="font-family:Sora,sans-serif;font-size:17px;display:block">${v}</b><span class="muted" style="font-size:12px">${l}</span></${g?"button":"div"}>`).join("")}</div>
 ${provInsightTeaser()}
 ${S.verified?"":`<div class="note">${ico("shield","#16201D",16)}<span><b>${S.verifyLater?"Verification not done yet.":"Verification in review."}</b> ${S.verifyLater?"You can look around and quote. Customers can only book you once your ID is checked.":"You can quote now; bookings unlock when the ID and licence checks clear, usually within 24 h."} ${S.verifyLater?`<button class="link" data-go="verify">Verify now</button>`:""}</span></div>`}
 <div class="card col" style="gap:10px"><div class="row between"><span class="row" style="gap:8px;font-size:15px"><span class="tog ${S.pauseUntil?"":"on"}" style="pointer-events:none"></span><b style="font-weight:600">${S.pauseUntil?"Paused until "+S.pauseUntil:"Accepting new requests"}</b></span>${S.pauseUntil?`<button class="link" style="font-size:14px" data-pause="">Resume now</button>`:""}</div>${S.pauseUntil?`<span class="muted">You are hidden from search. Booked jobs stay as they are.</span>`:`<div class="row wrap" style="gap:6px"><span class="muted" style="align-self:center">Pause</span>${["Today","Next 7 days","Until 31 Oct"].map(x=>`<button class="chip" style="height:32px;font-size:13px" data-pause="${x==="Today"?"tonight":x==="Next 7 days"?"Sun 18 Oct":"31 Oct"}">${x}</button>`).join("")}</div>`}</div>
@@ -1100,7 +1100,7 @@ ${provPortBlock()}
 ${provMenuBlock()}
 ${provPolicyBlock()}
 <div class="card col"><div class="row between"><b>Languages</b><button class="link" style="font-size:14px" data-go="langs">Edit</button></div><div class="row wrap" style="gap:6px">${Object.entries(S.langs).map(([c,l])=>`<span class="lc on"><b>${c}</b> <span>${l}</span></span>`).join("")}</div><span class="muted">Expats filter on these at B2 or better. Everything else is translated.</span></div>
-<div class="card" style="padding:4px 16px">${[["star","Reviews",`${(S.rating||4.9).toFixed(1)} from ${S.reviews||127} reviews  ·  reply to customers`,"previews"],["sparkle","Insights","Demand, prices and quote acceptance","pinsights"],["check","Trade and jobs",`${pTrade()}  ·  ${(S.jobs||[]).length||3} job types`,"trade"],["pin","Areas you cover",esc(S.areas||"Kesklinn, Kalamaja"),"trade"],["shield","Verification",(S.verified?"ID and licence verified":"In review, usually 24 h")+(S.vat?"  ·  VAT "+esc(S.vat):""),"verify"],["lock","Payout",`${S.payout||"Weekly payout"}  ·  ${esc((S.iban||"EE38 2200 2210 2014 5685").slice(-4))}`,"payout"],["chat","Help centre","Questions, safety and policies","help"],["user","Privacy and data","Download or delete your data","kprivacy"],["shield","Legal","Provider agreement, terms, privacy","__legal"]].map(([i,t,s,g])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${g==="__legal"?'data-legal="provider"':`data-go="${g||"help"}"`}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
+<div class="card" style="padding:4px 16px">${[["star","Reviews",`${(S.rating??4.9).toFixed(1)} from ${(S.reviews??127)} reviews  ·  reply to customers`,"previews"],["sparkle","Insights","Demand, prices and quote acceptance","pinsights"],["check","Trade and jobs",`${pTrade()}  ·  ${(S.jobs||[]).length||3} job types`,"trade"],["pin","Areas you cover",esc(S.areas||"Kesklinn, Kalamaja"),"trade"],["shield","Verification",(S.verified?"ID and licence verified":"In review, usually 24 h")+(S.vat?"  ·  VAT "+esc(S.vat):""),"verify"],["lock","Payout",`${S.payout||"Weekly payout"}  ·  ${esc((S.iban||"EE38 2200 2210 2014 5685").slice(-4))}`,"payout"],["chat","Help centre","Questions, safety and policies","help"],["user","Privacy and data","Download or delete your data","kprivacy"],["shield","Legal","Provider agreement, terms, privacy","__legal"]].map(([i,t,s,g])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${g==="__legal"?'data-legal="provider"':`data-go="${g||"help"}"`}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
 <button class="btn p" data-switch="expat">Switch to the expat app</button><button class="btn s" data-act="pswitch">Preview my profile as an expat sees it</button>
 <button class="btn s" data-act="logout">Log out</button><p class="muted center">Kodu prototype  ·  provider v0.1</p>
 <div style="height:12px"></div>${pnav("pme")}`}
@@ -2876,6 +2876,169 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
   const boot = () => { if (live()) { loadSupport(); listenSupport(); } };
   setTimeout(boot, 2500); setInterval(() => { if (live() && !supportChannel) boot(); }, 5000);
   setTimeout(openLink, 600);
+})();
+
+</script>
+<script>
+/* Kodu: the last screens that still showed sample numbers now use the real database.
+ *
+ *   saved       an expat's saved providers are kept with the account (table saved_providers)
+ *   previews    a provider's reviews come from real customers, and replies save to reviews.provider_reply
+ *   pinsights   a provider's insights are worked out from real requests, quotes and jobs
+ *
+ * In a demo session (sample account, no backend) the sample screens stay as they were. */
+(() => {
+  const api = window.KoduAPI || {};
+  const sb = api.client || null;
+  if (!sb) return;
+  const meNow = () => (window.KoduLive && window.KoduLive.me) || null;
+  const liveAs = (role) => { const m = meNow(); return m && m.role === role && S.role === role ? m : null; };
+  const SAMPLE_PREVS = PREVS.slice();
+  const DAY = 86400000;
+  const ago = (t) => { const d = Math.floor((Date.now() - new Date(t)) / DAY); return d < 1 ? "today" : d === 1 ? "yesterday" : d < 14 ? d + " days ago" : d < 60 ? Math.round(d / 7) + " weeks ago" : Math.round(d / 30) + " months ago"; };
+  const short = (n) => { const w = String(n || "Customer").trim().split(/\s+/); return w[0] + (w[1] ? " " + w[1][0] + "." : ""); };
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const rerender = (...screens) => { if (typeof route !== "undefined" && screens.includes(route)) render(); };
+  let who = null;
+
+  // ---------- saved providers (expat) ----------
+  let savedSnap = null;
+  async function loadSaved(m) {
+    const { data, error } = await sb.from("saved_providers").select("provider_id");
+    if (error) return console.warn("[kodu real] saved", error);
+    const db = data.map((r) => "u" + r.provider_id);
+    const local = (S.saved || []).filter((id) => !String(id).startsWith("u"));
+    S.saved = [...new Set([...local, ...db])];
+    savedSnap = db.slice();
+    save(); rerender("saved", "profile", "ehome");
+  }
+  async function syncSaved(m) {
+    if (!savedSnap) return;
+    const now = (S.saved || []).filter((id) => /^u\d+$/.test(id));
+    const add = now.filter((id) => !savedSnap.includes(id)), del = savedSnap.filter((id) => !now.includes(id));
+    if (!add.length && !del.length) return;
+    savedSnap = now.slice();
+    for (const id of add) { const { error } = await sb.from("saved_providers").insert({ user_id: m.id, provider_id: +id.slice(1) }); if (error && error.code !== "23505") console.warn("[kodu real] save", error); }
+    for (const id of del) { const { error } = await sb.from("saved_providers").delete().eq("user_id", m.id).eq("provider_id", +id.slice(1)); if (error) console.warn("[kodu real] unsave", error); }
+  }
+
+  // ---------- reviews (provider) ----------
+  let revs = null, replySnap = {};
+  async function loadReviews(m) {
+    const { data, error } = await sb.from("reviews")
+      .select("id, rating, comment, provider_reply, created_at, jobs!inner(provider_id, written_language, users!jobs_expat_id_fkey(full_name))")
+      .eq("jobs.provider_id", m.id).order("created_at", { ascending: false }).limit(100);
+    if (error) return console.warn("[kodu real] reviews", error);
+    revs = data.map((r) => ({ id: r.id, rating: r.rating, text: r.comment || "", reply: r.provider_reply || "", when: ago(r.created_at),
+      name: short(r.jobs.users && r.jobs.users.full_name), lang: LNAME[String(r.jobs.written_language || "en").trim().toUpperCase()] || "English" }));
+    S.revReplies = {}; replySnap = {};
+    revs.forEach((r, i) => { if (r.reply) { S.revReplies[i] = { text: r.reply, when: "posted" }; replySnap[i] = r.reply; } });
+    S.reviews = revs.length;
+    S.rating = revs.length ? revs.reduce((a, r) => a + r.rating, 0) / revs.length : 0;
+    save(); rerender("previews", "phome", "pme");
+  }
+  async function syncReplies() {
+    if (!revs) return;
+    for (const [k, v] of Object.entries(S.revReplies || {})) {
+      const i = +k, r = revs[i];
+      if (!r || !v || !v.text || replySnap[i] === v.text) continue;
+      replySnap[i] = v.text;
+      const { error } = await sb.from("reviews").update({ provider_reply: v.text }).eq("id", r.id);
+      if (error) { console.warn("[kodu real] reply", error); toast("Your reply could not be saved, please try again", "err"); delete replySnap[i]; }
+    }
+  }
+  const origReviews = SCREENS.previews;
+  SCREENS.previews = () => {
+    if (!liveAs("provider") || !revs) { PREVS.splice(0, PREVS.length, ...SAMPLE_PREVS); return origReviews(); }
+    PREVS.splice(0, PREVS.length, ...revs.map((r) => [r.name, r.lang, r.text || "No written comment.", r.rating, r.when]));
+    let html = origReviews();
+    const count = [5, 4, 3, 2, 1].map((s) => [s, revs.filter((r) => r.rating === s).length]), top = Math.max(1, ...count.map((c) => c[1]));
+    const bars = `<span class="col" style="flex:1;gap:5px">${count.map(([s, n]) => `<span class="row" style="gap:8px;font-size:12px"><span style="width:10px">${s}</span><span class="ibar" style="flex:1"><span style="width:${(n / top) * 100}%"></span></span><span class="muted" style="width:24px;text-align:right">${n}</span></span>`).join("")}</span>`;
+    const a = html.indexOf('<span class="col" style="flex:1;gap:5px">'), b = a < 0 ? -1 : html.indexOf("</div>", a);
+    if (a > -1 && b > -1) html = html.slice(0, a) + bars + html.slice(b);
+    html = html.replace(/(font-size:38px;line-height:1">)[^<]*/, "$1" + (revs.length ? S.rating.toFixed(1) : "New"));
+    if (!revs.length) { const c = html.indexOf("</div>", a) + 6; html = html.slice(0, c) + `<div class="note">${ico("star", "#16201D", 16)}<span>No reviews yet. Customers can review you after they confirm a finished job, and their reviews appear here for you to reply to.</span></div>` + html.slice(c); }
+    return html;
+  };
+
+  // ---------- insights (provider) ----------
+  let ins = null;
+  async function loadInsights(m) {
+    const since = new Date(Date.now() - 30 * DAY).toISOString();
+    const [mine, quotes, svc] = await Promise.all([
+      sb.from("jobs").select("id, expat_id, district, title, status, created_at, category_id").eq("provider_id", m.id).limit(500),
+      sb.from("quotes").select("job_id, status, sent_at, jobs(created_at)").eq("provider_id", m.id).limit(500),
+      sb.from("services").select("category_id").eq("provider_id", m.id).limit(50),
+    ]);
+    if (mine.error || quotes.error) return console.warn("[kodu real] insights", mine.error || quotes.error);
+    const cats = [...new Set([...(svc.data || []).map((s) => s.category_id), ...mine.data.map((j) => j.category_id)])];
+    let open = { data: [] };
+    if (cats.length) open = await sb.from("jobs").select("id, district, title, created_at").in("category_id", cats).gte("created_at", since).limit(500);
+    const demandJobs = [...(open.data || []), ...mine.data.filter((j) => j.created_at >= since)];
+    const seen = new Set(), demand = demandJobs.filter((j) => !seen.has(j.id) && seen.add(j.id));
+    ins = { jobs: mine.data, quotes: quotes.data, demand };
+    rerender("pinsights");
+  }
+  const tally = (list, key) => { const t = {}; list.forEach((x) => { const k = key(x); if (k) t[k] = (t[k] || 0) + 1; }); return Object.entries(t).sort((a, b) => b[1] - a[1]); };
+  const meter = (label, n, max, extra, alt) => `<div class="col" style="gap:4px"><span class="row between" style="font-size:14px"><span>${esc(label)}${extra || ""}</span><b>${n}%</b></span><span class="ibar${alt ? " alt" : ""}"><span style="width:${max ? (n / max) * 100 : 0}%"></span></span></div>`;
+  const origInsights = SCREENS.pinsights;
+  SCREENS.pinsights = () => {
+    if (!liveAs("provider")) return origInsights();
+    pensure(); svcEnsure();
+    const card = (t, body, right) => `<div class="card col" style="gap:10px"><div class="row between"><b style="font-family:Sora,sans-serif;font-size:17px">${t}</b>${right ? `<span class="muted" style="font-size:12px">${right}</span>` : ""}</div>${body}</div>`;
+    const empty = (t) => `<span class="muted">${t}</span>`;
+    if (!ins) return `${bar()}${head("Insights", "Working out your numbers from your real requests and jobs.")}<div class="note">${ico("sparkle", "#16201D", 16)}<span>Loading…</span></div>`;
+    const q = ins.quotes, acc = q.filter((x) => x.status === "accepted").length;
+    const waits = q.map((x) => x.jobs && (new Date(x.sent_at) - new Date(x.jobs.created_at)) / 60000).filter((x) => x >= 0).sort((a, b) => a - b);
+    const med = waits.length ? waits[Math.floor(waits.length / 2)] : null;
+    const medTxt = med == null ? "–" : med < 60 ? Math.max(1, Math.round(med)) + " min" : med < 1440 ? Math.round(med / 60) + " h" : Math.round(med / 1440) + " days";
+    const byExpat = tally(ins.jobs, (j) => j.expat_id), repeat = byExpat.filter(([, n]) => n > 1).length;
+    const finished = ins.jobs.filter((j) => j.status === "done").length;
+    const kpis = [[q.length ? pct(acc, q.length) + "%" : "–", "Quotes accepted", q.length ? `${acc} of ${q.length} quotes` : "No quotes sent yet"],
+      [medTxt, "Median reply time", waits.length ? "From request to your quote" : "Send a quote to see this"],
+      [String(finished), "Jobs finished", `${ins.jobs.length} jobs in total`],
+      [byExpat.length ? pct(repeat, byExpat.length) + "%" : "–", "Repeat customers", repeat ? `${repeat} booked you more than once` : "No repeat bookings yet"]];
+    const n = ins.demand.length;
+    const areas = tally(ins.demand, (j) => j.district).slice(0, 5).map(([a, c]) => [a, pct(c, n)]);
+    const cover = (S.areas || "").toLowerCase();
+    const titles = tally(ins.demand, (j) => (j.title || "").trim().toLowerCase().replace(/^./, (c) => c.toUpperCase())).slice(0, 4).map(([a, c]) => [a, pct(c, n)]);
+    const heat = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => [d, [0, 0, 0, 0]]);
+    ins.demand.forEach((j) => { const t = new Date(j.created_at), h = t.getHours(); heat[(t.getDay() + 6) % 7][1][h < 11 ? 0 : h < 14 ? 1 : h < 18 ? 2 : 3]++; });
+    const hmax = Math.max(1, ...heat.flatMap((d) => d[1]));
+    let best = null; heat.forEach(([d, v]) => v.forEach((c, k) => { if (c && (!best || c > best[2])) best = [d, ["mornings", "middays", "afternoons", "evenings"][k], c]; }));
+    const peers = P.filter((p) => p.cat === pTrade() && p.pricing === "hour" && p.rate && p.dbId && p.dbId !== meNow().id).map((p) => p.rate);
+    const r = S.pricing === "job" ? null : pRate();
+    let price = "";
+    if (r && peers.length) {
+      const lo = Math.min(...peers, r), hi = Math.max(...peers, r), avg = Math.round(peers.reduce((a, b) => a + b, 0) / peers.length), span = Math.max(1, hi - lo);
+      price = card("Your price against Kodu", `<div class="prange"><span class="pband" style="left:0;right:0"></span><span class="pavg" style="left:${((avg - lo) / span) * 100}%"><small>Average ${money(avg).replace(".00", "")}</small></span><span class="pme" style="left:${((r - lo) / span) * 100}%"><small>You ${money(r).replace(".00", "")}</small></span></div><div class="row between muted" style="font-size:12px"><span>${money(lo).replace(".00", "")} per hour</span><span>${money(hi).replace(".00", "")} per hour</span></div><span class="sub" style="font-size:14px">${r < avg ? `You charge ${pct(avg - r, avg)}% less than the ${peers.length === 1 ? "other" : peers.length + " other"} ${pTrade().toLowerCase()} provider${peers.length === 1 ? "" : "s"} on Kodu.` : r > avg ? `You charge ${pct(r - avg, avg)}% more than the ${peers.length === 1 ? "other" : peers.length + " other"} ${pTrade().toLowerCase()} provider${peers.length === 1 ? "" : "s"} on Kodu.` : "You charge the Kodu average."}</span>`);
+    }
+    return `${bar()}${head("Insights", "Worked out from your real requests, quotes and jobs over the last 30 days.")}
+<div class="kgrid">${kpis.map(([v, l, s]) => `<div class="card col kpi" style="gap:2px"><b class="kv">${v}</b><span style="font-size:13px;font-weight:600">${l}</span><span class="muted" style="font-size:12px">${s}</span></div>`).join("")}</div>
+${card("Where the demand is", areas.length ? areas.map(([a, v]) => meter(a, v, areas[0][1], cover.includes(String(a).toLowerCase()) ? ` <span class="pill ok" style="margin-left:4px">You cover</span>` : "")).join("") : empty("No requests in your trade in the last 30 days yet."), n ? `${n} ${pTrade().toLowerCase()} requests` : "")}
+${price}
+${card("When customers ask", n ? `<div class="heat"><span></span>${["Morning", "Midday", "Afternoon", "Evening"].map((x) => `<small>${x}</small>`).join("")}${heat.map(([d, v]) => `<small>${d}</small>${v.map((c) => `<span class="h${c ? Math.max(1, Math.round((c / hmax) * 4)) : 0}"></span>`).join("")}`).join("")}</div>${best ? `<span class="muted">Most requests come on ${best[0]} ${best[1]}.</span>` : ""}` : empty("This fills in as requests arrive."))}
+${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v, titles[0][1], "", true)).join("") : empty("This fills in as requests arrive."))}`;
+  };
+
+  // ---------- keep everything in step ----------
+  async function tick() {
+    const m = meNow();
+    if (!m) { if (who) { who = null; revs = null; ins = null; savedSnap = null; } return; }
+    if (who !== m.id) {
+      who = m.id;
+      if (m.role === "expat") await loadSaved(m);
+      if (m.role === "provider") await Promise.all([loadReviews(m), loadInsights(m)]);
+      return;
+    }
+    if (m.role === "expat") await syncSaved(m);
+    if (m.role === "provider") await syncReplies();
+  }
+  let busy = false;
+  setInterval(async () => { if (busy) return; busy = true; try { await tick(); } catch (e) { console.warn("[kodu real]", e); } busy = false; }, 3000);
+  // Insights and reviews refresh when the screen is opened again
+  document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); const m = meNow(); if (!g || !m || m.role !== "provider") return;
+    if (g.dataset.go === "pinsights") loadInsights(m); if (g.dataset.go === "previews") loadReviews(m); }, true);
 })();
 
 </script>
