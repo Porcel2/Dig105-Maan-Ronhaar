@@ -2220,6 +2220,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     const { error } = await api.signIn(S.email.trim(), S.password);
     if (error) { toast(error.message, "err"); return; }
     await refreshMe();
+    if (me && await profileMissing()) { startSetup(me.role === "provider" ? "Welcome back. Finish your provider profile so customers can find you" : "Welcome back. Add your languages to finish your profile"); return; }
     if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); }
     S.loggedIn = true; save(); toast("Logged in as " + S.email);
     go(S.role === "provider" ? "phome" : "ehome");
@@ -2361,20 +2362,34 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
   }, true);
 
   /** Back from Google: log a known user in, or let a new one finish the profile steps */
-  async function finishGoogle(g) {
+  /** True when the account still lacks what its screens need: languages, and for a provider the provider profile */
+  async function profileMissing() {
+    if (!me || me.role === "admin") return false;
     const { data: langs } = await sb.from("user_languages").select("language_code").eq("user_id", me.id).limit(1);
-    const isNew = !(langs && langs.length);
+    if (!(langs && langs.length)) return true;
+    if (me.role !== "provider") return false;
+    const { data: pp } = await sb.from("provider_profiles").select("user_id").eq("user_id", me.id).maybeSingle();
+    return !pp;
+  }
+
+  /** Sends a signed in user through the remaining profile steps; the profile is saved at the end */
+  function startSetup(message) {
+    S.role = me.role === "provider" ? "provider" : "expat"; S.email = me.email; S.name = clean(me.full_name);
+    S.loggedIn = false; S.pendingSync = true; S.googleSignup = true; S.terms = true; save();
+    history = [];
+    go(S.role === "provider" ? "trade" : "langs");
+    toast(message);
+  }
+
+  async function finishGoogle(g) {
+    const isNew = await profileMissing();
     if (isNew && g.role === "provider" && me.role === "expat") {
       const { error } = await sb.rpc("become_provider");
       if (error) toast(error.message, "err"); else await refreshMe();
     }
     S.role = me.role === "provider" ? "provider" : "expat"; S.email = me.email; S.name = clean(me.full_name);
-    if (isNew) {
-      S.loggedIn = false; S.pendingSync = true; S.googleSignup = true; S.terms = true; save();
-      history = [];
-      go(S.role === "provider" ? "trade" : "langs");
-      toast("Signed in with Google. A few details and you are done");
-    } else {
+    if (isNew) startSetup("Signed in with Google. A few details and you are done");
+    else {
       S.loggedIn = true; S.googleSignup = false; save(); history = [];
       go(S.role === "provider" ? "phome" : "ehome");
       toast("Logged in with Google");
@@ -2410,6 +2425,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
         let g = null;
         try { g = JSON.parse(localStorage.getItem("kodu.google") || "null"); localStorage.removeItem("kodu.google"); } catch (x) {}
         if (me && g) await finishGoogle(g);
+        else if (me && !S.googleSignup && await profileMissing()) startSetup(me.role === "provider" ? "Finish your provider profile so customers can find you" : "Add your languages to finish your profile");
         else if (me && !S.loggedIn && !S.googleSignup) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
         await syncProfile();
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
