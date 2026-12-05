@@ -2105,6 +2105,17 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     const scripted = window.providerReplies;
     window.providerReplies = function (pid) { if (isRealProvider(pid)) return; return scripted(pid); };
   }
+  // Customers who come from the database ("dbe" ids) are real people too: on the provider side
+  // their replies, payments and time changes arrive from the database, never from a script.
+  const isRealExpat = (eid) => String(eid || "").startsWith("dbe");
+  if (typeof window.customerActs === "function") {
+    const scriptedCustomer = window.customerActs;
+    window.customerActs = function (eid) { if (isRealExpat(eid)) return; return scriptedCustomer(eid); };
+  }
+  if (typeof window.proposeReply === "function") {
+    const scriptedPropose = window.proposeReply;
+    window.proposeReply = function (j) { if (j && isRealExpat(j.eid)) return; return scriptedPropose(j); };
+  }
 
   // ---------- expat: jobs, quotes and chat history from the database ----------
   const STATUS_FROM_DB = { requested: "requested", quoted: "quoted", booked: "paid", in_progress: "paid", done: "done", cancelled: "cancelled", disputed: "disputed" };
