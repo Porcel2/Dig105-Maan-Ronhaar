@@ -46,7 +46,7 @@ Done:
 - Provider payout accounts use Stripe Accounts v2 as marketplace recipients (Express dashboard, platform pays fees and covers losses, `stripe_balance.stripe_transfers` capability).
 
 Still to do:
-1. **Accept platform responsibilities.** In the Stripe Dashboard, open Settings, then Connect, then Platform profile, and review and accept that Kodu pays the Stripe fees and covers losses on provider accounts. Stripe requires this before any provider payout account can be created. Until then, the Set up payouts button tells the provider that Kodu's Stripe setup is unfinished.
+1. **Finish provider payout setup.** Platform responsibilities are accepted (5 December 2026). Each provider opens Earnings, then Set up payouts with Stripe, and completes Stripe's form. In test mode, use Stripe's test values (for example the test IBAN shown on the form).
 2. **Roll the old secret key** if it was ever pasted anywhere outside Supabase.
 
 Until a provider finishes payout setup, their jobs can be paid and held, but the money is not released to them.

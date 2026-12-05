@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     const back = return_url || "https://kodu-neon.vercel.app/?payouts=1";
     const link = await stripe.v2.core.accountLinks.create({
       account,
-      use_case: { type: "account_onboarding", account_onboarding: { configurations: ["recipient"], refresh_url: back, return_url: back } },
+      use_case: { type: "account_onboarding", account_onboarding: { refresh_url: back, return_url: back } },
     });
     return json({ url: link.url });
   } catch (e) {
