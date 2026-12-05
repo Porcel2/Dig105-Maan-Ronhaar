@@ -69,7 +69,7 @@
 <h3 style="font-size:17px">Delete my account</h3>
 <p class="muted" style="font-size:14px">Open bookings and money held in escrow are settled first. We delete everything else within 30 days and email you when it is done.</p>
 <label class="f"><span class="l">Anything we should know? (optional)</span><textarea class="ta" name="delreason" style="min-height:70px">${esc(S.delReason || "")}</textarea></label>
-<div class="foot"><button class="btn s" type="submit" style="border-color:var(--terra);color:var(--terra)">Ask to delete my account</button></div></form>`,
+<div class="foot"><button class="btn s" type="submit" style="border-color:var(--terra);color:var(--terra-ink)">Ask to delete my account</button></div></form>`,
 
     support: () => {
       const msgs = (S.supportMsgs || []).map((m) => `<div style="align-self:${m.mine ? "flex-end" : "flex-start"};max-width:82%;background:${m.mine ? "var(--green)" : "#fff"};color:${m.mine ? "#fff" : "var(--ink)"};border:${m.mine ? "none" : "1px solid var(--line)"};border-radius:18px;padding:10px 14px;font-size:15px">${m.kind && m.kind !== "support" ? `<b style="display:block;font-size:12px;opacity:.8">${m.kind === "report" ? "Report" : "Deletion request"}${m.about ? ": " + esc(m.about) : ""}</b>` : ""}${esc(m.text)}<span style="display:block;font-size:11px;opacity:.7;margin-top:4px">${esc(m.when || "")}</span></div>`).join("");

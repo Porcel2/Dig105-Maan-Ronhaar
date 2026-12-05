@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Kodu">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
-:root{--mint:#BFE3D6;--ink:#16201D;--terra:#D9643A;--green:#0E5A4C;--ivory:#F6F2EA;--muted:#56605C;--line:#D8D2C6;--white:#FFFFFF;--body:#3B4541;--yellow:#F2C14E;--err:#C2451C;--ground:#E9E4DA}
+:root{--mint:#BFE3D6;--ink:#16201D;--terra:#D9643A;--terra-ink:#B34A26;--green:#0E5A4C;--ivory:#F6F2EA;--muted:#56605C;--line:#D8D2C6;--white:#FFFFFF;--body:#3B4541;--yellow:#F2C14E;--err:#C2451C;--ground:#E9E4DA}
 :root:not([data-theme="light"]){color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -99,7 +99,7 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 .photo.done{border:none;background:linear-gradient(135deg,#9CC9B8,#5E8F80);color:#fff;font-weight:700}
 .photo.has-img{background-size:cover!important;background-position:center!important;border:none!important;color:transparent!important;cursor:zoom-in}.photo.has-img *{visibility:hidden}
 .selfav{position:relative;width:64px;height:64px;border-radius:32px;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:22px;flex-shrink:0;cursor:pointer}
-.selfav .cam{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:var(--terra);color:#fff;border:2px solid #fff;font:700 15px/20px "DM Sans",sans-serif;text-align:center}
+.selfav .cam{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:#B34A26;color:#fff;border:2px solid #fff;font:700 15px/20px "DM Sans",sans-serif;text-align:center}
 .lightbox{position:fixed;inset:0;z-index:999;background:rgba(22,32,29,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.lightbox img{max-width:94%;max-height:90%;border-radius:12px}
 .pill{display:inline-flex;align-items:center;white-space:nowrap;flex-shrink:0;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700}
 .pill.ok{background:var(--green);color:#fff}.pill.rev{background:var(--yellow);color:var(--ink)}
@@ -108,7 +108,7 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 .bub{position:absolute;padding:8px 14px;background:#fff;border-radius:16px 16px 16px 4px;font-size:14px;font-weight:500}
 .toast{pointer-events:none;position:absolute;left:20px;right:20px;top:auto;bottom:104px;background:var(--ink);color:#fff;border-radius:16px;padding:12px 16px;font-size:14px;font-weight:500;display:flex;gap:10px;align-items:center;animation:in .2s;z-index:5}
 .toast.err{background:var(--terra)}
-.rolesw{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:50;display:flex;background:rgba(22,32,29,.08);border-radius:14px;padding:2px;gap:2px}.rolesw button{height:22px;padding:0 10px;border-radius:12px;border:none;background:transparent;font:inherit;font-size:11px;font-weight:700;color:var(--muted)}.rolesw button.on{background:var(--ink);color:#fff}
+.rolesw{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:50;display:flex;background:rgba(255,255,255,.94);box-shadow:0 0 0 1px rgba(22,32,29,.12);border-radius:14px;padding:2px;gap:2px}.rolesw button{height:22px;padding:0 10px;border-radius:12px;border:none;background:transparent;font:inherit;font-size:11px;font-weight:700;color:var(--muted)}.rolesw button.on{background:var(--ink);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .devbar{position:fixed;left:12px;bottom:12px;background:rgba(22,32,29,.85);color:#fff;border-radius:20px;padding:6px 12px;font-size:12px;display:flex;gap:10px;align-items:center;z-index:9}
 .devbar button{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:3px 10px;font-size:12px}
@@ -120,7 +120,7 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 .bnav{position:sticky;bottom:0;margin:auto -20px 0;width:calc(100% + 40px);z-index:4;display:flex;height:84px;border-top:1px solid var(--line);background:#fff;padding-bottom:18px}
 .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:10px;background:none;border:none;font:inherit;font-size:12px;color:var(--muted)}
 .bnav button.on{color:var(--ink);font-weight:700}.pil{width:52px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;position:relative}.bnav .on .pil{background:var(--mint)}
-.nb{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--terra);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}.pil .nb{position:absolute;top:-4px;right:2px}
+.nb{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#B34A26;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}.pil .nb{position:absolute;top:-4px;right:2px}
 .cat{height:92px;border-radius:18px;border:none;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink)}
 .jobcard{width:100%;background:var(--ink);border:none;border-radius:20px;padding:16px;color:#fff;text-align:left;font:inherit}
 .stat{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0}.stat b{font-family:Sora,sans-serif;font-size:19px}.stat small{font-size:12px;color:var(--muted)}
@@ -138,7 +138,7 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 input[type=range]{width:100%;accent-color:var(--green)}
 
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ch{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding-bottom:4px}
-.cc{position:relative;height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:#fff;border:1px solid #EDE8DF;font-family:inherit;color:var(--ink);padding:0}.cc:disabled{color:#A9AFAB;cursor:default}.cc.sel{background:var(--ink)!important;color:#fff;border-color:var(--ink)}.cc.empty{background:transparent;border:none}.cc.has{cursor:pointer;border-color:var(--line)}.cc.has:hover,.cc.pin{background:var(--mint);border-color:var(--mint)}.cc.today b{color:var(--terra)}
+.cc{position:relative;height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:#fff;border:1px solid #EDE8DF;font-family:inherit;color:var(--ink);padding:0}.cc:disabled{color:#A9AFAB;cursor:default}.cc.sel{background:var(--ink)!important;color:#fff;border-color:var(--ink)}.cc.empty{background:transparent;border:none}.cc.has{cursor:pointer;border-color:var(--line)}.cc.has:hover,.cc.pin{background:var(--mint);border-color:var(--mint)}.cc.today b{color:var(--terra-ink)}
 .dots2{display:flex;gap:2px;height:5px}.dots2 i{width:5px;height:5px;border-radius:3px;display:block}.lg{width:8px;height:8px;border-radius:4px;display:inline-block}
 .pop{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;width:250px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 12px 30px rgba(22,32,29,.16);z-index:20;text-align:left;cursor:default}.cc:nth-child(7n+1) .pop,.cc:nth-child(7n+2) .pop{left:0;transform:none}.cc:nth-child(7n) .pop,.cc:nth-child(7n-1) .pop{left:auto;right:0;transform:none}
 .cc.has:hover .pop,.cc.pin .pop,.cc.has:focus-within .pop{display:block}
@@ -275,9 +275,9 @@ input[type=range]{width:100%;accent-color:var(--green)}
 .bar{height:8px;border-radius:4px;background:#E9E4DA;overflow:hidden}.bar span{display:block;height:100%;background:var(--green)}
 .chart{display:flex;align-items:flex-end;gap:8px;height:170px}.bcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}.bbar{width:100%;max-width:42px;border-radius:8px 8px 3px 3px;background:var(--mint)}.bbar.cur{background:var(--green)}.bval{font-size:11px;font-weight:700;color:var(--ink)}.blab{font-size:11px;color:var(--muted);white-space:nowrap}
 .jstrip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.jstrip::-webkit-scrollbar{display:none}.jstrip button{flex:1 0 auto;min-width:220px;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 12px;font:inherit;color:var(--ink)}
-.qrw{display:inline-flex;align-items:center;position:relative;flex-shrink:0}.qrx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:10px;border:none;background:var(--terra);color:#fff;font-size:13px;line-height:1;padding:0}
+.qrw{display:inline-flex;align-items:center;position:relative;flex-shrink:0}.qrx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:10px;border:none;background:#B34A26;color:#fff;font-size:13px;line-height:1;padding:0}
 .slot.booked{background:#F0ECE4;border-color:#F0ECE4;color:#7B827E;display:inline-flex;flex-direction:column;justify-content:center;height:40px;line-height:1.1}.slot.booked small{font-size:10px;font-weight:600}
-.wkrow{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #EDE8DF}.wkrow.today .wkday b{color:var(--terra)}.wkday{width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0}.wkday small{font-size:11px;color:var(--muted)}.wkday b{font-size:18px}
+.wkrow{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #EDE8DF}.wkrow.today .wkday b{color:var(--terra-ink)}.wkday{width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0}.wkday small{font-size:11px;color:var(--muted)}.wkday b{font-size:18px}
 .wkjobs{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}.wkjob{text-align:left;background:var(--ivory);border:none;border-left:4px solid var(--green);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;color:var(--ink)}
 .rcpt{font-size:13px;display:inline-flex;gap:6px;align-items:center;margin:-4px 0 10px}
 .rt{width:100%;border-collapse:collapse;font-size:13px}.rt th{text-align:left;color:var(--muted);font-weight:600;padding:6px 0;border-bottom:1px solid var(--line)}.rt td{padding:8px 0;border-bottom:1px solid #EDE8DF}.rt .tot td{font-weight:700;color:var(--ink);font-size:14px;border-bottom:none}
@@ -316,7 +316,7 @@ function go(r,back){anim=true;dir=back?"back":"fwd";if(!back)history.push(route)
 function goBack(){anim=true;const r=history.pop()||"welcome";dir="back";route=r;err={};render()}
 let toastT;function toast(t,kind){document.querySelectorAll(".toast").forEach(x=>x.remove());const el=document.createElement("div");el.className="toast"+(kind?" "+kind:"");el.innerHTML=ico(kind==="err"?"shield":"check","#fff",18)+t;document.getElementById("phone").appendChild(el);clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2400)}
 
-const bar=(step,total,right="")=>`<div class="row between" style="height:44px"><button class="ib" data-go="back" aria-label="Back">${ico("back")}</button>${step?`<div class="prog" aria-label="Step ${step} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<step?"on":""}"></span>`).join("")}</div>`:""}${step?`<button class="link" data-act="skip" style="font-size:13px;color:var(--muted);min-width:44px;text-align:right">Skip</button>`:`<span class="muted" style="font-weight:700;min-width:44px;text-align:right">${right}</span>`}</div>`;
+const bar=(step,total,right="")=>`<div class="row between" style="height:44px"><button class="ib" data-go="back" aria-label="Back">${ico("back")}</button>${step?`<div class="prog" role="img" aria-label="Step ${step} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<step?"on":""}"></span>`).join("")}</div>`:""}${step?`<button class="link" data-act="skip" style="font-size:13px;color:var(--muted);min-width:44px;text-align:right">Skip</button>`:`<span class="muted" style="font-weight:700;min-width:44px;text-align:right">${right}</span>`}</div>`;
 const head=(t,s)=>`<div class="col"><h2>${t}</h2>${s?`<p class="sub">${s}</p>`:""}</div>`;
 const field=(k,label,ph,type="text",extra="")=>`<label class="f"><span class="l">${label}</span><div class="in ${err[k]?"err":""}"><input name="${k}" type="${type}" placeholder="${ph}" value="${(S[k]||"").replace(/"/g,"&quot;")}" ${extra}>${type==="password"?`<button type="button" class="link" data-act="peek" aria-label="Show password" style="display:flex">${ico("eye","#56605C",18)}</button>`:""}</div>${err[k]?`<span class="errt">${err[k]}</span>`:""}</label>`;
 const chk=(k,label,on)=>`<label class="chk"><input type="checkbox" name="${k}" ${on?"checked":""}><span class="box">${ico("check","#fff",16)}</span><span>${label}</span></label>`;
@@ -344,7 +344,7 @@ welcome:()=>`<div class="row between"><div class="row" style="gap:8px">${mark(28
 <div class="lhero">
 <div class="greet wl">${mark(120,"#BFE3D6").replace("<path d=\"M48","<path class=\"kd\" pathLength=\"1\" d=\"M48").replace("<circle","<circle class=\"dt\"")}<span class="bub f1" style="left:22px;top:30px">Hello</span><span class="bub f2" style="right:26px;top:62px">Tere</span><span class="bub f3" style="left:34px;bottom:64px">Hola</span><span class="bub f4" style="right:22px;bottom:34px">Привет</span><span class="bub f5" style="left:150px;top:18px">Bonjour</span><span class="dk hcard hc1">${ico("shield","#0E5A4C",16)}<span><b>Mart Kask</b><small>Verified plumber · 4.9</small></span></span><span class="dk hcard hc2">${ico("lock","#0E5A4C",16)}<span><b>€82.50 in escrow</b><small>Released when you confirm</small></span></span><span class="dk hcard hc3">${ico("globe","#0E5A4C",16)}<span><b>Translated ES ⇄ ET</b><small>Chat in your language</small></span></span></div>
 <div class="herotext"><span class="dk eyebrow">Home services for expats in Estonia</span><div class="col" style="gap:10px"><h1>Local help, in <span class="rot"><span>your language.</span><span>tu idioma.</span><span>sinu keeles.</span><span>твоём языке.</span><span>deiner Sprache.</span></span></h1><p class="sub" style="font-size:16px">Book verified plumbers, electricians, painters, cleaners and movers who speak your language, or chat with anyone through live translation.</p></div>
-<div class="row wrap" style="gap:8px"><span class="facepile"><span class="fp" style="background:#BFE3D6">MK</span><span class="fp" style="background:#F2C14E">OS</span><span class="fp" style="background:#D9643A;color:#fff">AR</span><span class="fp" style="background:#0E5A4C;color:#fff">AV</span><span class="fpt">414 providers ready</span></span><span class="chip" style="height:32px;font-size:13px">${ico("shield","#0E5A4C",15)}Verified ID</span><span class="chip" style="height:32px;font-size:13px">${ico("lock","#0E5A4C",15)}Pay into escrow</span><span class="chip" style="height:32px;font-size:13px">${ico("globe","#0E5A4C",15)}16 languages</span><span class="chip" style="height:32px;font-size:13px">${ico("pin","#0E5A4C",15)}10 cities</span></div>
+<div class="row wrap" style="gap:8px"><span class="facepile"><span class="fp" style="background:#BFE3D6">MK</span><span class="fp" style="background:#F2C14E">OS</span><span class="fp" style="background:#B34A26;color:#fff">AR</span><span class="fp" style="background:#0E5A4C;color:#fff">AV</span><span class="fpt">414 providers ready</span></span><span class="chip" style="height:32px;font-size:13px">${ico("shield","#0E5A4C",15)}Verified ID</span><span class="chip" style="height:32px;font-size:13px">${ico("lock","#0E5A4C",15)}Pay into escrow</span><span class="chip" style="height:32px;font-size:13px">${ico("globe","#0E5A4C",15)}16 languages</span><span class="chip" style="height:32px;font-size:13px">${ico("pin","#0E5A4C",15)}10 cities</span></div>
 <div class="foot herofoot"><button class="btn p" data-go="role" data-role="expat">Find a service</button><button class="btn s" data-go="role" data-role="provider">I offer services</button><p class="center" style="font-size:15px;color:var(--body)">Already have an account? <button class="link" data-go="login">Log in</button></p><p class="center nodk" style="font-size:12px;color:var(--muted);margin:0"><button class="link" style="color:var(--muted);font-weight:500" data-go="help">Help</button>  ·  <button class="link" style="color:var(--muted);font-weight:500" data-legal="terms">Terms</button>  ·  <button class="link" style="color:var(--muted);font-weight:500" data-legal="privacy">Privacy</button>  ·  <button class="link" style="color:var(--muted);font-weight:500" data-legal="cookies">Cookies</button></p></div></div>
 </div>
 <div class="dk stats">${[["414","verified providers"],["10","Estonian cities"],["16","languages spoken"],["4.8","average rating from expats"]].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
@@ -757,7 +757,7 @@ ehome:()=>{ensure();const open=S.jobs2.find(j=>j.status!=="done"&&j.status!=="ca
 ${sbar("",activeFilters())}
 <div class="grid3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${CATS.map(([c,i,bg])=>`<button class="cat" style="background:${bg}" data-cat="${c}">${ico(i,"#16201D",24)}<b>${c}</b></button>`).join("")}</div>
 ${open?`<button class="jobcard" data-job="${open.id}"><span class="row between"><span style="font-size:13px;font-weight:700;color:var(--mint)">Open job</span>${pill(open.status)}</span><b style="font-family:Sora,sans-serif;font-size:18px;display:block;margin-top:6px">${esc(open.title)}</b><span style="font-size:13px;color:rgba(255,255,255,.7)">${find(open.pid).name}  ·  ${open.day} ${open.slot}${open.status!=="requested"?"  ·  "+money(quote(open).total):""}</span></button>`:
- `<button class="hero" data-cat="Electrical"><span style="flex:1;text-align:left"><span style="font-size:12px;font-weight:700;color:var(--terra);letter-spacing:.04em">NEW TENANT?</span><b style="font-family:Sora,sans-serif;font-size:18px;display:block;line-height:1.2;margin:4px 0 6px">Book a safety check before the landlord inspection</b><span class="muted" style="font-size:13px">Certified electricians from €45, report in your language</span></span><span class="eic" style="width:64px;height:64px;border-radius:20px;background:var(--mint)">${ico("shield","#0E5A4C",30)}</span></button>`}
+ `<button class="hero" data-cat="Electrical"><span style="flex:1;text-align:left"><span style="font-size:12px;font-weight:700;color:var(--terra-ink);letter-spacing:.04em">NEW TENANT?</span><b style="font-family:Sora,sans-serif;font-size:18px;display:block;line-height:1.2;margin:4px 0 6px">Book a safety check before the landlord inspection</b><span class="muted" style="font-size:13px">Certified electricians from €45, report in your language</span></span><span class="eic" style="width:64px;height:64px;border-radius:20px;background:var(--mint)">${ico("shield","#0E5A4C",30)}</span></button>`}
 ${sh(`Popular in ${S.f.city}`,"See all",'data-act="seeall"')}${hrow(popular.map(mini).join(""))}
 <div class="row" style="gap:10px">${[["shield","Verified ID","Every provider checked"],["lock","Escrow","Pay when it is done"],["globe",langsHere+" languages","Chat translates the rest"]].map(([i,t,s])=>`<div class="card" style="flex:1;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span class="eic" style="width:34px;height:34px;border-radius:10px">${ico(i,"#16201D",18)}</span><b style="font-size:13px;line-height:1.2">${t}</b><span class="muted" style="font-size:11px;line-height:1.3">${s}</span></div>`).join("")}</div>
 ${sh(`Speak ${myLangs().slice(0,2).map(c=>LNAME[c]).join(" or ")} near you`,"See all",'data-act="seeall"')}<div class="col grid2" style="gap:12px">${near.length?near.map(p=>pcard(p,true)).join(""):`<p class="muted">No providers speak ${LNAME[myLang()]} yet. Everyone else is one translated chat away.</p>`}</div>
@@ -878,7 +878,7 @@ chat:()=>{ensure();const p=find(S.view);const c=S.chats[p.id];c.unread=0;const p
 
 me:()=>{ensure();return `${topbar()}<div class="row" style="gap:14px">${selfAv((S.name||"S R").split(" ").map(x=>x[0]).join("").slice(0,2),"var(--ink)","#fff")}<span><h2 style="font-size:22px">${esc(S.name||"Sofia Ramírez")}</h2><span class="muted">${esc(S.email||"")}</span><span class="row wrap" style="gap:6px;margin-top:6px">${Object.entries(S.langs).map(lchip).join("")}</span></span></div>
 <div class="card" style="padding:4px 16px">${[["globe","Language and translation",`App in ${LNAME[myLang()]}, chat translated`],["pin","Home",esc(S.address||"Not set")+(S.landlord?"  ·  Landlord: "+esc(S.llName||"not added"):"")],["lock","Payment methods",(S.payMethod||"Visa")+" selected first"],["shield","Verification",S.phone?"Email confirmed, phone added":"Email confirmed"],["star","Saved providers",S.saved.length+" saved"],["user","Privacy and data","Download or delete your data"],["chat","Help centre","Questions, safety and support chat"],["shield","Legal","Terms, privacy, cookies"]].map(([i,t,s])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${t==="Help centre"?'data-go="help"':t==="Legal"?'data-legal="terms"':t==="Privacy and data"?'data-go="kprivacy"':t==="Saved providers"?'data-go="saved"':t==="Language and translation"?'data-go="langpick"':t==="Home"?'data-go="homeinfo"':t==="Payment methods"?'data-go="paymethods"':t==="Verification"?'data-go="verifyme"':'data-go="help"'}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
-<div class="row between" style="font-size:15px"><span>Show originals under translations</span><button class="tog ${S.showOrig===false?"":"on"}" data-act="togOrig" role="switch" aria-checked="${S.showOrig!==false}"></button></div>
+<div class="row between" style="font-size:15px"><span>Show originals under translations</span><button class="tog ${S.showOrig===false?"":"on"}" data-act="togOrig" role="switch" aria-label="Show the original text under translations" aria-checked="${S.showOrig!==false}"></button></div>
 <button class="btn p" data-switch="provider">Switch to the provider app</button><button class="btn s" data-act="logout">Log out</button><p class="muted center">Kodu prototype  ·  v0.2</p>
 <div style="height:12px"></div>${nav("me")}`}
 });
@@ -1793,9 +1793,79 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     (data || []).forEach((c) => { cats[c.name] = c.id; catName[c.id] = c.name; });
   }
 
+  /** A provider's saved weekly hours ({Mon: ["09:00", ...]}) as the booking slots expats can pick */
+  function slotsFrom(av) {
+    if (!av || typeof av !== "object") return null;
+    const out = {};
+    for (const [d, times] of Object.entries(av)) {
+      if (!DAYS.includes(d) || !Array.isArray(times)) continue;
+      const t = times.filter((x) => /^\d{2}:\d{2}$/.test(x)).slice(0, 12);
+      if (t.length) out[d] = t;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  // ---------- provider profile edits after registration ----------
+  // The provider's own profile loads from the database once per account on this device; after
+  // that, changes to the price list, "About you", rate, pricing type and hours are saved back.
+  let provSynced = null;
+  const provSnapshot = () => JSON.stringify({
+    bio: S.bio || "", rate: Number(S.rate) || null, pricing: S.pricing === "job" ? "job" : "hour", avail: S.avail || null,
+    menu: Array.isArray(S.menu) ? S.menu.map((m) => [String(m.name).slice(0, 120), Number(m.price) || 0, Number(m.mins) || 60]) : null,
+  });
+
+  async function loadMyProviderProfile() {
+    if (!me || me.role !== "provider") return;
+    const [{ data: prof }, { data: svcs }] = await Promise.all([
+      sb.from("provider_profiles").select("bio, hourly_rate, pricing, availability").eq("user_id", me.id).maybeSingle(),
+      sb.from("services").select("id, title, fixed_price, duration_min").eq("provider_id", me.id).order("id"),
+    ]);
+    if (!prof) return; // profile not created yet (registration still running)
+    if (S.profileFor !== me.id) {
+      if (prof.bio) S.bio = clean(prof.bio);
+      if (prof.hourly_rate) S.rate = String(Number(prof.hourly_rate));
+      if (prof.pricing) S.pricing = prof.pricing;
+      if (slotsFrom(prof.availability)) S.avail = slotsFrom(prof.availability);
+      if (svcs && svcs.length) S.menu = svcs.map((x) => ({ name: clean(x.title), price: Number(x.fixed_price), mins: x.duration_min || 60, dbId: x.id }));
+      S.profileFor = me.id; save(); rerender();
+    }
+    provSynced = provSnapshot();
+  }
+
+  async function syncProviderEdits() {
+    if (!me || me.role !== "provider" || provSynced === null || S.googleSignup) return;
+    const snap = provSnapshot();
+    if (snap === provSynced) return;
+    const before = JSON.parse(provSynced), now = JSON.parse(snap);
+    provSynced = snap;
+    const changes = {};
+    if (now.bio !== before.bio) changes.bio = now.bio.slice(0, 1000) || null;
+    if (now.rate !== before.rate && now.rate) changes.hourly_rate = now.rate;
+    if (now.pricing !== before.pricing) changes.pricing = now.pricing;
+    if (JSON.stringify(now.avail) !== JSON.stringify(before.avail)) changes.availability = now.avail;
+    if (Object.keys(changes).length) {
+      const { error } = await sb.from("provider_profiles").update(changes).eq("user_id", me.id);
+      if (error) return err("save profile", error);
+    }
+    if (now.menu && JSON.stringify(now.menu) !== JSON.stringify(before.menu)) {
+      const { data: rows } = await sb.from("services").select("id, title, fixed_price, duration_min, category_id").eq("provider_id", me.id);
+      const cat = (rows && rows[0] && rows[0].category_id) || null;
+      const byTitle = new Map((rows || []).map((r) => [r.title, r]));
+      const keep = new Set(now.menu.map(([t]) => t));
+      for (const r of rows || []) if (!keep.has(r.title)) await api.deleteMenuItem(r.id);
+      for (const [title, price, mins] of now.menu) {
+        const r = byTitle.get(title);
+        if (r && Number(r.fixed_price) === price && (r.duration_min || 60) === mins) continue;
+        const { error } = await api.saveMenuItem({ ...(r ? { id: r.id } : {}), category_id: r ? r.category_id : cat, title, fixed_price: Math.max(1, price), duration_min: mins });
+        if (error) return err("save price list", error);
+      }
+    }
+  }
+  setInterval(() => { syncProviderEdits().catch((e) => err("save profile", e)); }, 4000);
+
   async function loadProviders() {
     const { data, error } = await sb.from("provider_profiles")
-      .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges," +
+      .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges, availability," +
               "users!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
               "services(id, title, fixed_price, duration_min, category_id)")
       .eq("verification_status", "verified").limit(1000);
@@ -1818,7 +1888,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
         badges: r.badges && r.badges.length ? r.badges : ["Verified ID"], rate: Number(r.hourly_rate) || 40,
         rating: Number(r.avg_rating) || 0, reviews: r.review_count || 0, rel: r.profile_score || 80, reply: r.reply_time || "1 h",
         bio: clean(r.bio || r.business_name), tags: r.services.map((s) => clean(s.title)).slice(0, 5), revs: [],
-        slots: { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
+        slots: slotsFrom(r.availability) || { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
       });
     });
     state.providers = data.length;
@@ -1853,8 +1923,10 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
             pricing: S.pricing === "job" ? "job" : "hour", hourly_rate: Number(S.rate) || null, cancellation_policy: "moderate",
           });
           const trade = S.trade || "Handyman", factor = (Number(S.rate) || 40) / 40;
-          for (const [title, price, mins] of (MENU_BY_CAT[trade] || MENU_BY_CAT.Handyman)) {
-            await api.saveMenuItem({ category_id: cats[trade] || cats.Handyman, title, fixed_price: Math.max(25, Math.round((price * factor) / 5) * 5), duration_min: mins });
+          const own = Array.isArray(S.menu) && S.menu.length ? S.menu.map((m) => [m.name, Number(m.price), Number(m.mins) || 60]) : null;
+          for (const [title, price, mins] of own || (MENU_BY_CAT[trade] || MENU_BY_CAT.Handyman)) {
+            const fixed = own ? Math.max(1, price) : Math.max(25, Math.round((price * factor) / 5) * 5);
+            await api.saveMenuItem({ category_id: cats[trade] || cats.Handyman, title: String(title).slice(0, 120), fixed_price: fixed, duration_min: mins });
           }
         }
       }
@@ -2265,7 +2337,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); }
     S.loggedIn = true; save(); toast("Logged in as " + S.email);
     go(S.role === "provider" ? "phome" : "ehome");
-    await syncProfile(); await loadProviderJobs(); await syncExpatJobs();
+    await syncProfile(); await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
   }, true);
 
   // Watch the other actions: let the prototype run, then mirror the result
@@ -2479,7 +2551,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
         else if (me && !S.loggedIn && !S.googleSignup) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
         await syncProfile();
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
-        await loadProviderJobs(); await syncExpatJobs();
+        await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
       }
       api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); await uploadWaiting(); } });
       rerender();
@@ -2560,7 +2632,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
 <h3 style="font-size:17px">Delete my account</h3>
 <p class="muted" style="font-size:14px">Open bookings and money held in escrow are settled first. We delete everything else within 30 days and email you when it is done.</p>
 <label class="f"><span class="l">Anything we should know? (optional)</span><textarea class="ta" name="delreason" style="min-height:70px">${esc(S.delReason || "")}</textarea></label>
-<div class="foot"><button class="btn s" type="submit" style="border-color:var(--terra);color:var(--terra)">Ask to delete my account</button></div></form>`,
+<div class="foot"><button class="btn s" type="submit" style="border-color:var(--terra);color:var(--terra-ink)">Ask to delete my account</button></div></form>`,
 
     support: () => {
       const msgs = (S.supportMsgs || []).map((m) => `<div style="align-self:${m.mine ? "flex-end" : "flex-start"};max-width:82%;background:${m.mine ? "var(--green)" : "#fff"};color:${m.mine ? "#fff" : "var(--ink)"};border:${m.mine ? "none" : "1px solid var(--line)"};border-radius:18px;padding:10px 14px;font-size:15px">${m.kind && m.kind !== "support" ? `<b style="display:block;font-size:12px;opacity:.8">${m.kind === "report" ? "Report" : "Deletion request"}${m.about ? ": " + esc(m.about) : ""}</b>` : ""}${esc(m.text)}<span style="display:block;font-size:11px;opacity:.7;margin-top:4px">${esc(m.when || "")}</span></div>`).join("");

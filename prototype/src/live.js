@@ -78,9 +78,79 @@
     (data || []).forEach((c) => { cats[c.name] = c.id; catName[c.id] = c.name; });
   }
 
+  /** A provider's saved weekly hours ({Mon: ["09:00", ...]}) as the booking slots expats can pick */
+  function slotsFrom(av) {
+    if (!av || typeof av !== "object") return null;
+    const out = {};
+    for (const [d, times] of Object.entries(av)) {
+      if (!DAYS.includes(d) || !Array.isArray(times)) continue;
+      const t = times.filter((x) => /^\d{2}:\d{2}$/.test(x)).slice(0, 12);
+      if (t.length) out[d] = t;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  // ---------- provider profile edits after registration ----------
+  // The provider's own profile loads from the database once per account on this device; after
+  // that, changes to the price list, "About you", rate, pricing type and hours are saved back.
+  let provSynced = null;
+  const provSnapshot = () => JSON.stringify({
+    bio: S.bio || "", rate: Number(S.rate) || null, pricing: S.pricing === "job" ? "job" : "hour", avail: S.avail || null,
+    menu: Array.isArray(S.menu) ? S.menu.map((m) => [String(m.name).slice(0, 120), Number(m.price) || 0, Number(m.mins) || 60]) : null,
+  });
+
+  async function loadMyProviderProfile() {
+    if (!me || me.role !== "provider") return;
+    const [{ data: prof }, { data: svcs }] = await Promise.all([
+      sb.from("provider_profiles").select("bio, hourly_rate, pricing, availability").eq("user_id", me.id).maybeSingle(),
+      sb.from("services").select("id, title, fixed_price, duration_min").eq("provider_id", me.id).order("id"),
+    ]);
+    if (!prof) return; // profile not created yet (registration still running)
+    if (S.profileFor !== me.id) {
+      if (prof.bio) S.bio = clean(prof.bio);
+      if (prof.hourly_rate) S.rate = String(Number(prof.hourly_rate));
+      if (prof.pricing) S.pricing = prof.pricing;
+      if (slotsFrom(prof.availability)) S.avail = slotsFrom(prof.availability);
+      if (svcs && svcs.length) S.menu = svcs.map((x) => ({ name: clean(x.title), price: Number(x.fixed_price), mins: x.duration_min || 60, dbId: x.id }));
+      S.profileFor = me.id; save(); rerender();
+    }
+    provSynced = provSnapshot();
+  }
+
+  async function syncProviderEdits() {
+    if (!me || me.role !== "provider" || provSynced === null || S.googleSignup) return;
+    const snap = provSnapshot();
+    if (snap === provSynced) return;
+    const before = JSON.parse(provSynced), now = JSON.parse(snap);
+    provSynced = snap;
+    const changes = {};
+    if (now.bio !== before.bio) changes.bio = now.bio.slice(0, 1000) || null;
+    if (now.rate !== before.rate && now.rate) changes.hourly_rate = now.rate;
+    if (now.pricing !== before.pricing) changes.pricing = now.pricing;
+    if (JSON.stringify(now.avail) !== JSON.stringify(before.avail)) changes.availability = now.avail;
+    if (Object.keys(changes).length) {
+      const { error } = await sb.from("provider_profiles").update(changes).eq("user_id", me.id);
+      if (error) return err("save profile", error);
+    }
+    if (now.menu && JSON.stringify(now.menu) !== JSON.stringify(before.menu)) {
+      const { data: rows } = await sb.from("services").select("id, title, fixed_price, duration_min, category_id").eq("provider_id", me.id);
+      const cat = (rows && rows[0] && rows[0].category_id) || null;
+      const byTitle = new Map((rows || []).map((r) => [r.title, r]));
+      const keep = new Set(now.menu.map(([t]) => t));
+      for (const r of rows || []) if (!keep.has(r.title)) await api.deleteMenuItem(r.id);
+      for (const [title, price, mins] of now.menu) {
+        const r = byTitle.get(title);
+        if (r && Number(r.fixed_price) === price && (r.duration_min || 60) === mins) continue;
+        const { error } = await api.saveMenuItem({ ...(r ? { id: r.id } : {}), category_id: r ? r.category_id : cat, title, fixed_price: Math.max(1, price), duration_min: mins });
+        if (error) return err("save price list", error);
+      }
+    }
+  }
+  setInterval(() => { syncProviderEdits().catch((e) => err("save profile", e)); }, 4000);
+
   async function loadProviders() {
     const { data, error } = await sb.from("provider_profiles")
-      .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges," +
+      .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges, availability," +
               "users!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
               "services(id, title, fixed_price, duration_min, category_id)")
       .eq("verification_status", "verified").limit(1000);
@@ -103,7 +173,7 @@
         badges: r.badges && r.badges.length ? r.badges : ["Verified ID"], rate: Number(r.hourly_rate) || 40,
         rating: Number(r.avg_rating) || 0, reviews: r.review_count || 0, rel: r.profile_score || 80, reply: r.reply_time || "1 h",
         bio: clean(r.bio || r.business_name), tags: r.services.map((s) => clean(s.title)).slice(0, 5), revs: [],
-        slots: { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
+        slots: slotsFrom(r.availability) || { Tue: ["10:00", "14:00"], Wed: ["09:00", "13:00"], Thu: ["10:00", "16:00"], Fri: ["09:00", "12:00"] },
       });
     });
     state.providers = data.length;
@@ -138,8 +208,10 @@
             pricing: S.pricing === "job" ? "job" : "hour", hourly_rate: Number(S.rate) || null, cancellation_policy: "moderate",
           });
           const trade = S.trade || "Handyman", factor = (Number(S.rate) || 40) / 40;
-          for (const [title, price, mins] of (MENU_BY_CAT[trade] || MENU_BY_CAT.Handyman)) {
-            await api.saveMenuItem({ category_id: cats[trade] || cats.Handyman, title, fixed_price: Math.max(25, Math.round((price * factor) / 5) * 5), duration_min: mins });
+          const own = Array.isArray(S.menu) && S.menu.length ? S.menu.map((m) => [m.name, Number(m.price), Number(m.mins) || 60]) : null;
+          for (const [title, price, mins] of own || (MENU_BY_CAT[trade] || MENU_BY_CAT.Handyman)) {
+            const fixed = own ? Math.max(1, price) : Math.max(25, Math.round((price * factor) / 5) * 5);
+            await api.saveMenuItem({ category_id: cats[trade] || cats.Handyman, title: String(title).slice(0, 120), fixed_price: fixed, duration_min: mins });
           }
         }
       }
@@ -550,7 +622,7 @@
     if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); }
     S.loggedIn = true; save(); toast("Logged in as " + S.email);
     go(S.role === "provider" ? "phome" : "ehome");
-    await syncProfile(); await loadProviderJobs(); await syncExpatJobs();
+    await syncProfile(); await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
   }, true);
 
   // Watch the other actions: let the prototype run, then mirror the result
@@ -764,7 +836,7 @@
         else if (me && !S.loggedIn && !S.googleSignup) { S.loggedIn = true; S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); S.email = me.email; save(); }
         await syncProfile();
         (S.jobs2 || []).filter((j) => j.dbId).forEach((j) => listen(j.dbId, () => S.chats[j.pid], j.pid));
-        await loadProviderJobs(); await syncExpatJobs();
+        await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
       }
       api.onAuthChange(async (session) => { if (session && !me) { await refreshMe(); await syncProfile(); await uploadWaiting(); } });
       rerender();
