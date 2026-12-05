@@ -73,3 +73,7 @@ In live mode the photo buttons open a real file picker. ID and licence photos go
 When an expat reports a problem the job becomes `disputed` and the money stays held. The admin page lists these under "Problems to settle" with three decisions, carried out by the `resolve-dispute` function (admins only): pay the provider, split 50/50, or refund the customer. Test payments are settled in the database; Stripe payments are refunded and transferred through Stripe.
 
 A provider can mark a paid job as finished: the job moves to `in_progress` (only that provider, only from `booked`), the expat is asked in the chat to confirm, and the hourly automatic release also pays these jobs out 72 hours after the visit.
+
+## Email alerts
+
+A new request emails the provider it was sent to (or, for an open request, up to 25 verified providers in that trade), and a new quote emails the expat. Payments, messages and problem decisions already send alerts. Database triggers call the `notify-event` function with the database's own secret token. Nothing is sent until `RESEND_API_KEY` is added under Edge Functions secrets; without a verified domain, Resend only delivers to the email address of the Resend account owner.
