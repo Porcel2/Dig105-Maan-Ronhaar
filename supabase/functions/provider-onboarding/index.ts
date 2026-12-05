@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   if (status_only) {
     if (!stripe || !prof.stripe_account_id) return json({ configured: !!stripe, connected: false, payouts_enabled: false });
     const acc = await stripe.accounts.retrieve(prof.stripe_account_id).catch(() => null);
-    return json({ configured: true, connected: !!acc, payouts_enabled: !!acc?.payouts_enabled, details_submitted: !!acc?.details_submitted });
+    return json({ configured: true, connected: !!acc, payouts_enabled: acc?.capabilities?.transfers === "active" && !!acc?.payouts_enabled, details_submitted: !!acc?.details_submitted });
   }
   if (!stripe) return json({ error: "Payouts are not switched on yet: Kodu is still in test mode" }, 409);
 
@@ -27,9 +27,13 @@ Deno.serve(async (req) => {
   if (!account) {
     const { data: u } = await db.from("users").select("city").eq("id", me.id).single();
     const country = ["Valencia", "Alicante", "Madrid", "Barcelona"].includes(u?.city ?? "") ? "ES" : "EE";
+    // Marketplace recipient: Kodu owns pricing and loss liability, the provider gets the Express dashboard,
+    // and only the transfers capability is requested (they receive money, they never take card payments).
     const created = await stripe.accounts.create({
-      type: "express", country, email: me.email,
+      country, email: me.email,
+      controller: { fees: { payer: "application" }, losses: { payments: "application" }, stripe_dashboard: { type: "express" } },
       capabilities: { transfers: { requested: true } },
+      ...(country !== "EE" ? { tos_acceptance: { service_agreement: "recipient" } } : {}),
       business_type: "individual",
       metadata: { kodu_user_id: String(me.id) },
     });

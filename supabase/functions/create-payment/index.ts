@@ -14,8 +14,23 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const me = await currentProfile(req);
   if (!me) return json({ error: "Log in first" }, 401);
-  const { job_id, amount } = await req.json();
+  const { job_id, amount, payment_intent } = await req.json();
   const db = adminClient();
+
+  // Called again after Stripe's card form succeeds: check the payment with Stripe and mark the money as held.
+  // (The stripe-webhook function does the same when Stripe calls it; whichever comes first wins.)
+  if (payment_intent && stripe) {
+    const { data: pay } = await db.from("payments").select("id, job_id, status").eq("stripe_payment_intent", payment_intent).maybeSingle();
+    const { data: j } = await db.from("jobs").select("id, expat_id, status").eq("id", pay?.job_id ?? -1).maybeSingle();
+    if (!pay || !j || j.expat_id !== me.id) return json({ error: "Payment not found" }, 404);
+    const pi = await stripe.paymentIntents.retrieve(payment_intent);
+    if (pi.status !== "succeeded") return json({ status: pi.status });
+    if (pay.status === "pending") {
+      await db.from("payments").update({ status: "held", paid_at: new Date().toISOString(), method: "card" }).eq("id", pay.id);
+      if (["requested", "quoted"].includes(j.status)) await db.from("jobs").update({ status: "booked" }).eq("id", j.id);
+    }
+    return json({ status: "held" });
+  }
 
   const { data: job } = await db.from("jobs").select("id, title, expat_id, provider_id, service_id, status").eq("id", job_id).single();
   if (!job || job.expat_id !== me.id) return json({ error: "Only the expat on this job can pay" }, 403);
@@ -50,6 +65,18 @@ Deno.serve(async (req) => {
     return json({ test_mode: true, amount: round2(subtotal + fee), kodu_fee: fee });
   }
 
+  // Reuse an unfinished payment for the same amount instead of opening a second one
+  const { data: open } = await db.from("payments").select("id, amount, stripe_payment_intent").eq("job_id", job_id).eq("status", "pending");
+  for (const o of open ?? []) {
+    if (!o.stripe_payment_intent) continue;
+    const pi = await stripe.paymentIntents.retrieve(o.stripe_payment_intent).catch(() => null);
+    if (pi && Number(o.amount) === round2(subtotal + fee) && ["requires_payment_method", "requires_confirmation", "requires_action"].includes(pi.status))
+      return json({ client_secret: pi.client_secret, amount: Number(o.amount), kodu_fee: fee });
+    if (pi && pi.status !== "succeeded" && pi.status !== "processing") {
+      await stripe.paymentIntents.cancel(o.stripe_payment_intent).catch(() => {});
+      await db.from("payments").delete().eq("id", o.id);
+    }
+  }
   const intent = await stripe.paymentIntents.create({
     amount: cents(subtotal + fee), currency: "eur",
     automatic_payment_methods: { enabled: true },

@@ -3173,11 +3173,22 @@ ${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v,
       if (error) { errBox.textContent = error.message || "The payment did not go through."; btn.disabled = false; btn.textContent = `Pay €${Number(data.amount).toFixed(2)}`; return; }
       if (paymentIntent && ["succeeded", "processing", "requires_capture"].includes(paymentIntent.status)) {
         close();
+        // ask Kodu to check the payment with Stripe and mark the money as held right away
+        api.startPayment && fetchConfirm(j.dbId, paymentIntent.id);
         j.dbPaid = data.amount; j.status = "paid"; j.paidAt = "today"; save();
         go("paid");
         toast(`€${Number(data.amount).toFixed(2)} held by Kodu until you confirm the job`);
       }
     };
+  }
+
+  async function fetchConfirm(jobId, pi) {
+    try {
+      const { data: s } = await sb.auth.getSession();
+      await fetch(`${cfg.supabaseUrl}/functions/v1/create-payment`, { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${s.session ? s.session.access_token : ""}` },
+        body: JSON.stringify({ job_id: jobId, payment_intent: pi }) });
+    } catch (e) { console.warn("[kodu stripe] confirm", e); }
   }
 
   // Runs before the app's own handlers (window capture), so a real card payment replaces the instant demo payment.
