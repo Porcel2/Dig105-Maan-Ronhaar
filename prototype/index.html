@@ -3099,8 +3099,11 @@ ${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v,
  * Switched on by stripePublishableKey in config.js (a pk_test_ or pk_live_ key, public by design).
  * Without it, or while the server has no Stripe secret key, payments stay in test mode as before.
  *
- *   Expat pays   -> create-payment returns a client secret -> Stripe's own card form (Payment Element)
- *                -> Stripe confirms -> the stripe-webhook function marks the money as held.
+ *   Expat pays   -> create-checkout-session returns the URL of Stripe's hosted Checkout page
+ *                -> back on Kodu, the session is checked with Stripe and the money marked as held
+ *                   (the stripe-webhook function does the same). While the server has no Stripe key,
+ *                   create-payment's test mode is used instead. The Payment Element sheet below remains
+ *                   for in app card payments through create-payment.
  *   Provider     -> "Set up payouts" opens Stripe's onboarding page for their bank details,
  *                   so release-payment can transfer their share when a job is confirmed.
  * Card numbers never touch Kodu: Stripe's form sends them straight to Stripe. */
@@ -3182,6 +3185,31 @@ ${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v,
     };
   }
 
+  async function callFn(name, body) {
+    try {
+      const { data: s } = await sb.auth.getSession();
+      const r = await fetch(`${cfg.supabaseUrl}/functions/v1/${name}`, { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${s.session ? s.session.access_token : ""}` },
+        body: JSON.stringify(body) });
+      return await r.json();
+    } catch (e) { return { error: "Could not reach Kodu. Check your connection." }; }
+  }
+
+  // Back from Stripe Checkout
+  (async () => {
+    const q = new URLSearchParams(location.search), sid = q.get("session_id");
+    if (q.get("checkout") === "cancel") { window.history.replaceState(null, "", location.pathname); setTimeout(() => toast("Payment cancelled. Nothing was charged"), 1200); return; }
+    if (q.get("checkout") !== "success" || !sid) return;
+    window.history.replaceState(null, "", location.pathname);
+    for (let i = 0; i < 30 && !meNow(); i++) await new Promise((r) => setTimeout(r, 500)); // wait for login to restore
+    const res = await callFn("create-checkout-session", { session_id: sid });
+    if (res.status === "held") {
+      const j = (S.jobs2 || []).find((x) => x.dbId === res.job_id);
+      if (j) { j.dbPaid = res.amount || j.dbPaid || true; j.status = "paid"; j.paidAt = "today"; S.jobId = j.id; save(); go("paid"); }
+      toast(`${res.amount ? "€" + Number(res.amount).toFixed(2) + " " : ""}held by Kodu until you confirm the job`);
+    } else toast(res.error || "Stripe is still confirming your payment", res.error ? "err" : undefined);
+  })();
+
   async function fetchConfirm(jobId, pi) {
     try {
       const { data: s } = await sb.auth.getSession();
@@ -3203,6 +3231,10 @@ ${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v,
     try {
       const { data: sent } = await sb.from("quotes").select("id, job_id, provider_id").eq("job_id", j.dbId).eq("status", "sent").order("sent_at", { ascending: false }).limit(1);
       if (sent && sent[0]) { const acc = await api.acceptQuote(sent[0]); if (acc.error) { toast(acc.error.message, "err"); return; } }
+      // Stripe Checkout: send the customer to Stripe's hosted payment page
+      const co = await callFn("create-checkout-session", { job_id: j.dbId });
+      if (co.url) { save(); toast("Opening Stripe's secure payment page…"); location.href = co.url; return; }
+      if (co.error && !co.test_mode) { toast(co.error, "err"); return; }
       const { data, error } = await api.startPayment(j.dbId, quote(j).total);
       if (error) { toast(error.message, "err"); return; }
       if (data && data.test_mode) { // the server is still in test mode
