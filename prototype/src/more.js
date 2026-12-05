@@ -298,9 +298,16 @@
         const scr = document.querySelector(".screen");
         if (scr) scr.insertAdjacentHTML("afterbegin", `<div id="kodu-preview" class="card" style="background:var(--terra);color:#fff;border:none;margin-bottom:10px;font-size:14px"><b>Preview.</b> This is how customers see your profile once Kodu approves you.</div>`);
       }
+      if (route === "profile" && S.view && !/^u\d/.test(S.view) && S.view !== "preview" && !document.getElementById("kodu-sample")) {
+        const scr = document.querySelector(".screen");
+        if (scr) scr.insertAdjacentHTML("afterbegin", `<p id="kodu-sample" class="muted" style="font-size:12px;margin:0 0 6px;text-align:center">Sample provider for the prototype: replies are automatic. Providers who register in the app answer themselves.</p>`);
+      }
       if (route !== "profile" && S.previewing) { S.previewing = false; const i = P.findIndex((x) => x.id === "preview"); if (i >= 0) P.splice(i, 1); if (S.view === "preview") S.view = ""; save(); }
     });
   }).observe(document.body, { childList: true, subtree: true });
+
+  // Installable app: register the service worker on the live site (not when opened as a file)
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
 
   // Start: support thread for signed in users, then any shared link
   const boot = () => { if (live()) { loadSupport(); listenSupport(); } };

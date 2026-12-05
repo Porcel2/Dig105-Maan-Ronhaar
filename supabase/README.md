@@ -67,3 +67,9 @@ A database scheduler (`pg_cron`, job `kodu-auto-release`, every hour at minute 7
 ## Photos and documents
 
 In live mode the photo buttons open a real file picker. ID and licence photos go to the private `provider-docs` bucket (in the provider's own folder) and show up on the admin page; request photos, problem report photos and after photos go to the job's folder in `job-photos`. Files picked during registration are uploaded once the account exists.
+
+## Settling problems and finishing jobs
+
+When an expat reports a problem the job becomes `disputed` and the money stays held. The admin page lists these under "Problems to settle" with three decisions, carried out by the `resolve-dispute` function (admins only): pay the provider, split 50/50, or refund the customer. Test payments are settled in the database; Stripe payments are refunded and transferred through Stripe.
+
+A provider can mark a paid job as finished: the job moves to `in_progress` (only that provider, only from `booked`), the expat is asked in the chat to confirm, and the hourly automatic release also pays these jobs out 72 hours after the visit.

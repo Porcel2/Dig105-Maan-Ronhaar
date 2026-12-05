@@ -204,9 +204,32 @@
     if (!me || me.role !== "provider") return;
     const { data, error } = await sb.from("jobs")
       .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, avatar_url, user_languages(language_code, level))")
-      .in("status", ["requested", "quoted", "booked"]).order("created_at", { ascending: false }).limit(30);
+      .in("status", ["requested", "quoted", "booked", "in_progress", "done", "disputed", "cancelled"]).order("created_at", { ascending: false }).limit(50);
     if (error) return err("provider jobs", error);
+    // A real provider sees only their own jobs and money: the prototype's sample requests and
+    // payouts are cleared once, the first time this account loads its jobs on this device.
+    if (S.realFor !== me.id) {
+      S.pjobs = (S.pjobs || []).filter((j) => j.dbJob);
+      S.payouts = [];
+      S.pchats = Object.fromEntries(Object.entries(S.pchats || {}).filter(([k]) => k.startsWith("dbe")));
+      S.realFor = me.id;
+    }
     if (typeof pensure === "function") pensure();
+    const PROV_STATUS = { requested: "new", quoted: "quoted", booked: "paid", in_progress: "done", done: "released", disputed: "disputed", cancelled: "cancelled" };
+    const firstLoad = !S.pjobsSeen;
+    data.forEach((r) => {
+      const known = S.pjobs.find((x) => x.dbJob === r.id);
+      if (!known) return;
+      const next = PROV_STATUS[r.status];
+      if (next && next !== known.status && !(known.status === "done" && r.status === "booked")) {
+        const who = (EXPATS.find((e) => e.id === known.eid) || {}).name || "The customer";
+        const msg = { paid: who.split(" ")[0] + " paid into escrow: you can do the job", released: "Payment released to you: " + known.title,
+          disputed: who.split(" ")[0] + " reported a problem, payment on hold", cancelled: known.title + " was cancelled" }[next];
+        known.status = next;
+        if (msg && !firstLoad) toast(msg);
+      }
+    });
+    S.pjobsSeen = true;
     data.forEach((r) => {
       const id = "db" + r.id;
       if (S.pjobs.some((x) => x.id === id)) return;
@@ -219,9 +242,10 @@
       const when = r.scheduled_for ? new Date(r.scheduled_for) : nextDate("Thu", "10:00");
       S.pjobs.unshift({ id, dbJob: r.id, eid, title: clean(r.title), desc: clean(r.description) || "", photos: 0, day: DAYS[when.getDay()],
         slot: String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0"), date: when.getDate(),
-        status: r.status === "booked" ? "paid" : r.status === "quoted" ? "quoted" : "new", urgency: "This week", hours: 1.5,
+        status: PROV_STATUS[r.status] || "new", urgency: "This week", hours: 1.5,
         materials: 0, matDesc: "", ago: "just now", live: true });
       if (S.pchats && !S.pchats[eid]) S.pchats[eid] = { eid, t: Date.now(), unread: 0, msgs: [{ sys: true, text: "Request from the live app · translated automatically" }] };
+      if (r.status === "requested" && S.pjobsSeen && !firstLoad) toast("New request: " + clean(r.title));
       if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
     });
     for (const r of data) if (r.provider_id === me.id) await loadHistory(r.id, S.pchats && S.pchats["dbe" + r.expat_id]);
@@ -294,9 +318,19 @@
         toast(p.name.split(" ")[0] + " sent a quote"); changed = true;
       }
       if (quote) j.dbQuote = quote.id;
+      // The provider marked the job as finished: ask the expat to check and confirm
+      if (r.status === "in_progress" && j.status === "paid" && !j.providerDone) {
+        j.providerDone = true; changed = true;
+        const c = S.chats[p.id];
+        if (c) { c.msgs.push({ sys: true, text: p.name.split(" ")[0] + " marked the job as done. Check the work, then confirm to release the payment." }); c.unread = (c.unread || 0) + 1; c.t = Date.now(); }
+        toast(p.name.split(" ")[0] + " finished the job: please confirm");
+      }
+      // A problem settled by Kodu
+      if (r.status === "cancelled" && (r.payments || []).some((x) => x.status === "refunded") && j.status !== "refunded") { j.status = "refunded"; changed = true; toast("Kodu refunded you for " + j.title); }
+      if (r.status === "done" && j.status === "disputed") { j.status = "done"; changed = true; toast("Kodu settled the problem on " + j.title); }
       // Server side moves the screen cannot know about (released automatically, cancelled elsewhere)
       if (r.status === "done" && j.status === "paid") { j.status = "done"; changed = true; }
-      if (r.status === "cancelled" && j.status !== "cancelled") { j.status = "cancelled"; changed = true; }
+      if (r.status === "cancelled" && !["cancelled", "refunded"].includes(j.status)) { j.status = "cancelled"; changed = true; }
       await loadHistory(r.id, S.chats[p.id]);
       if (await loadJobPhotos(r.id, j)) changed = true;
       listen(r.id, () => S.chats[p.id], p.id);
@@ -602,6 +636,15 @@
               const { data } = await api.startPayment(j.dbId, j.dbPaid);
               if (data && data.amount) toast(money(data.amount) + " added to escrow");
             }
+          }
+        }
+        // Provider marks a paid job as finished: the expat is asked to confirm
+        if (act === "pdone2" && me && me.role === "provider") {
+          const j = S.pjobs.find((x) => x.id === was.preqId);
+          if (j && j.dbJob && j.status === "done") {
+            const { error } = await sb.from("jobs").update({ status: "in_progress" }).eq("id", j.dbJob);
+            if (error) toast(error.message, "err");
+            else await sendLive(j.dbJob, "The job is finished. Please check the work and confirm in Kodu to release the payment.");
           }
         }
         // Problem report: freeze the escrow and tell the provider in the chat

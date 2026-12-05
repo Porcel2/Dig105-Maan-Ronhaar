@@ -69,12 +69,13 @@ async function start() {
 
 async function render() {
   app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
-  const [pending, jobs, pays, provCount, support] = await Promise.all([
+  const [pending, jobs, pays, provCount, support, disputes] = await Promise.all([
     sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
     sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(20),
     sb.from("payments").select("amount, kodu_fee, status"),
     sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
     sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
+    sb.from("jobs").select("id, title, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, created_at)").eq("status", "disputed").order("created_at", { ascending: false }),
   ]);
   const p = pays.data || [];
   const sum = (st, f) => p.filter((x) => x.status === st).reduce((a, x) => a + Number(x[f]), 0);
@@ -85,6 +86,7 @@ async function render() {
       <div class="card stat"><b>${eur(sum("held", "amount"))}</b><span>Held in escrow now</span></div>
       <div class="card stat"><b>${eur(sum("released", "kodu_fee"))}</b><span>Kodu fees earned</span></div>
     </div>
+    <section class="card"><h2>Problems to settle</h2>${disputeTable(disputes.data || [])}</section>
     <section class="card"><h2>Support inbox</h2>${supportInbox(support.data || [])}</section>
     <section class="card"><h2>Providers to check</h2>${providersTable(pending.data || [])}</section>
     <section class="card"><h2>Latest jobs</h2>${jobsTable(jobs.data || [])}</section>
@@ -93,6 +95,15 @@ async function render() {
     b.disabled = true;
     const { error } = await sb.rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" });
     if (error) { alertBox(error.message); b.disabled = false; return; }
+    render();
+  });
+  app.querySelectorAll("[data-settle]").forEach((b) => b.onclick = async () => {
+    const [job, decision, share] = b.dataset.settle.split(":");
+    const label = { release: "pay the provider in full", refund: "refund the customer in full", split: "split the price 50/50" }[decision];
+    if (!confirm("Settle this problem and " + label + "? This cannot be undone.")) return;
+    app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = true);
+    const { data, error } = await sb.functions.invoke("resolve-dispute", { body: { job_id: Number(job), decision, provider_share: share ? Number(share) : undefined } });
+    if (error || (data && data.error)) { alertBox((data && data.error) || error.message); app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = false); return; }
     render();
   });
   app.querySelectorAll("form[data-reply]").forEach((f) => f.onsubmit = async (e) => {
@@ -120,6 +131,18 @@ function providersTable(rows) {
     <td>${(r.verification_documents || []).map((d) => d.file_path ? `<button class="link" data-doc="${esc(d.file_path)}">${esc(d.doc_type)}</button>` : esc(d.doc_type)).join("<br>") || '<span class="muted">none uploaded</span>'}</td>
     <td><span class="pill pending">${esc(r.verification_status)}</span></td>
     <td><div class="row"><button class="ok" data-verify="${r.user_id}" data-ok="1">Approve</button><button class="no" data-verify="${r.user_id}" data-ok="0">Reject</button></div></td></tr>`).join("") + `</table>`;
+}
+
+function disputeTable(rows) {
+  if (!rows.length) return `<p class="muted">No open problems. When a customer reports a problem, the money stays held and the job appears here.</p>`;
+  return `<table><tr><th>Job</th><th>People</th><th>Held</th><th>Latest message</th><th></th></tr>` + rows.map((j) => {
+    const held = (j.payments || []).filter((p) => p.status === "held").reduce((a, p) => a + Number(p.amount), 0);
+    const last = (j.messages || []).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    return `<tr><td>${esc(j.title)}<br><span class="muted">${esc(j.district || "")}</span></td>
+      <td>${esc(j.expat && j.expat.full_name)}<br><span class="muted">${esc(j.provider ? j.provider.business_name : "")}</span></td>
+      <td><b>${eur(held)}</b></td><td class="muted">${esc(last ? last.original_text : "")}</td>
+      <td><div class="row"><button class="ok" data-settle="${j.id}:release">Pay provider</button><button class="no" data-settle="${j.id}:split:0.5">Split 50/50</button><button class="no" data-settle="${j.id}:refund">Refund customer</button></div></td></tr>`;
+  }).join("") + `</table>`;
 }
 
 function supportInbox(rows) {

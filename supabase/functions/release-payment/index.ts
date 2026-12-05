@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
   const fromScheduler = cronToken ? (await db.rpc("cron_secret_ok", { token: cronToken })).data === true : false;
   if (body.auto && (fromScheduler || req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`)) {
     const cutoff = new Date(Date.now() - 72 * 3600 * 1000).toISOString();
-    const { data: jobs } = await db.from("jobs").select("id").eq("status", "booked").lt("scheduled_for", cutoff);
+    // booked, or "in_progress": the provider has marked the job done and the expat has not answered
+    const { data: jobs } = await db.from("jobs").select("id").in("status", ["booked", "in_progress"]).lt("scheduled_for", cutoff);
     const results = [];
     for (const j of jobs ?? []) {
       const { data: held } = await db.from("payments").select("id").eq("job_id", j.id).eq("status", "held").limit(1);
