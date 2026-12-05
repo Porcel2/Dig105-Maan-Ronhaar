@@ -635,7 +635,7 @@
     if (error) { toast(error.message, "err"); return; }
     await refreshMe();
     if (me && await profileMissing()) { startSetup(me.role === "provider" ? "Welcome back. Finish your provider profile so customers can find you" : "Welcome back. Add your languages to finish your profile"); return; }
-    if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); }
+    if (me) { S.role = me.role === "provider" ? "provider" : "expat"; S.name = clean(me.full_name); await loadMyLanguages(); }
     S.loggedIn = true; save(); toast("Logged in as " + S.email);
     go(S.role === "provider" ? "phome" : "ehome");
     await syncProfile(); await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
@@ -760,21 +760,41 @@
   watch("click");
   watch("submit");
 
-  // Expat / Provider switch while a real account is logged in: the switch would open the sample
-  // provider or expat with scripted replies, which looks like the other test account but is not.
-  // Instead, log out and open the login screen so the real other account can be used.
+  // Expat / Provider switch: always the two real test accounts, so a message typed on one side
+  // shows up on the other after switching. The sample personas stay behind the demo login only.
+  const TEST = { expat: "kodu.customer@example.com", provider: "kodu.provider@example.com" };
+  const TEST_PASSWORD = "Kodu2026"; // public test password, printed in the course documents
+  async function loadMyLanguages() {
+    if (!me) return;
+    const { data } = await sb.from("user_languages").select("language_code, level").eq("user_id", me.id);
+    const order = ["native", "fluent", "basic"];
+    const rows = (data || []).slice().sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
+    if (rows.length) S.langs = Object.fromEntries(rows.map((r) => [r.language_code.trim().toUpperCase(), FROM_DB[r.level] || "B1"]));
+  }
+  let switching = false;
   window.addEventListener("click", async (e) => {
     const t = e.target.closest && e.target.closest("[data-switch]");
-    if (!t || !me) return;
-    const to = t.dataset.switch;
-    if ((me.role === "provider" ? "provider" : "expat") === to) return;
+    if (!t) return;
+    const to = t.dataset.switch === "provider" ? "provider" : "expat";
     e.preventDefault(); e.stopImmediatePropagation();
-    await api.signOut(); me = null; state.me = null; badge();
-    const role = to;
-    S = Object.assign(blank(), { role, loggedIn: false, email: to === "provider" ? "kodu.provider@example.com" : "kodu.customer@example.com" });
-    save(); history = [];
-    toast("Logged out. Log in as the " + (to === "provider" ? "provider" : "customer") + " account to see the other side");
-    go("login");
+    if (switching) return;
+    if (me && (me.role === "provider" ? "provider" : "expat") === to && S.loggedIn) return;
+    switching = true;
+    try {
+      toast("Switching to " + (to === "provider" ? "Mart, the test provider" : "Sofía, the test customer") + "…");
+      if (me) { await api.signOut(); me = null; state.me = null; }
+      const { error } = await api.signIn(TEST[to], TEST_PASSWORD);
+      if (error) { toast(error.message, "err"); return; }
+      await refreshMe();
+      if (!me) { toast("Could not log in to the test account", "err"); return; }
+      S = Object.assign(blank(), { role: to, email: TEST[to], loggedIn: true, otpOk: true, name: clean(me.full_name) });
+      await loadMyLanguages();
+      save(); history = []; badge();
+      go(to === "provider" ? "phome" : "ehome");
+      await loadMyProviderProfile(); await loadProviderJobs(); await syncExpatJobs();
+      save(); rerender();
+      toast("Logged in as " + clean(me.full_name));
+    } finally { switching = false; }
   }, true);
 
   // Forgot password: real reset email (not for the sample accounts)
