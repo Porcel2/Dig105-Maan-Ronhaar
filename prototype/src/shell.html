@@ -90,6 +90,10 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 .pm b{display:block;font-size:15px}.pm small{font-size:13px;color:var(--muted)}
 .photo{width:92px;height:92px;border-radius:14px;border:1.5px dashed var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--muted);font:inherit}
 .photo.done{border:none;background:linear-gradient(135deg,#9CC9B8,#5E8F80);color:#fff;font-weight:700}
+.photo.has-img{background-size:cover!important;background-position:center!important;border:none!important;color:transparent!important;cursor:zoom-in}.photo.has-img *{visibility:hidden}
+.selfav{position:relative;width:64px;height:64px;border-radius:32px;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:22px;flex-shrink:0;cursor:pointer}
+.selfav .cam{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:var(--terra);color:#fff;border:2px solid #fff;font:700 15px/20px "DM Sans",sans-serif;text-align:center}
+.lightbox{position:fixed;inset:0;z-index:999;background:rgba(22,32,29,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.lightbox img{max-width:94%;max-height:90%;border-radius:12px}
 .pill{display:inline-flex;align-items:center;white-space:nowrap;flex-shrink:0;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700}
 .pill.ok{background:var(--green);color:#fff}.pill.rev{background:var(--yellow);color:var(--ink)}
 .link{color:var(--green);font-weight:700;background:none;border:none;padding:0;font:inherit;font-weight:700;cursor:pointer}
@@ -295,6 +299,10 @@ const blank=()=>({role:null,name:"",email:"",phone:"",password:"",terms:false,ti
 let S=blank();
 try{const s=localStorage.getItem("kodu.proto");if(s)S=Object.assign(blank(),JSON.parse(s))}catch(e){}
 const save=()=>{try{localStorage.setItem("kodu.proto",JSON.stringify(S))}catch(e){}};
+/* Photos: only images from this page (data:) or Kodu's own storage are ever shown */
+const okImg=u=>typeof u==="string"&&!/["'()<>\s]/.test(u)&&(/^data:image\/(jpeg|png|webp);base64,/.test(u)||u.startsWith("https://nunbubpbnhjrbtdgifhc.supabase.co/storage/v1/object/"));
+const pic=(u,s)=>okImg(u)?`<img src="${u}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--line)">`:"";
+const selfAv=(ini,bg,fg)=>`<button type="button" data-act="avatar" class="selfav" aria-label="Change profile photo" style="background:${bg};color:${fg}">${okImg(S.photo)?pic(S.photo,64):ini}<span class="cam">+</span></button>`;
 
 let route="welcome", dir="fwd", err={}, history=[], anim=true;
 function go(r,back){anim=true;dir=back?"back":"fwd";if(!back)history.push(route);route=r;err={};render()}

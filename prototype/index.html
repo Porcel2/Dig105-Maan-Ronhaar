@@ -90,6 +90,10 @@ label.f span.l{font-size:13px;font-weight:700;color:var(--muted)}
 .pm b{display:block;font-size:15px}.pm small{font-size:13px;color:var(--muted)}
 .photo{width:92px;height:92px;border-radius:14px;border:1.5px dashed var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--muted);font:inherit}
 .photo.done{border:none;background:linear-gradient(135deg,#9CC9B8,#5E8F80);color:#fff;font-weight:700}
+.photo.has-img{background-size:cover!important;background-position:center!important;border:none!important;color:transparent!important;cursor:zoom-in}.photo.has-img *{visibility:hidden}
+.selfav{position:relative;width:64px;height:64px;border-radius:32px;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:22px;flex-shrink:0;cursor:pointer}
+.selfav .cam{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:var(--terra);color:#fff;border:2px solid #fff;font:700 15px/20px "DM Sans",sans-serif;text-align:center}
+.lightbox{position:fixed;inset:0;z-index:999;background:rgba(22,32,29,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out}.lightbox img{max-width:94%;max-height:90%;border-radius:12px}
 .pill{display:inline-flex;align-items:center;white-space:nowrap;flex-shrink:0;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700}
 .pill.ok{background:var(--green);color:#fff}.pill.rev{background:var(--yellow);color:var(--ink)}
 .link{color:var(--green);font-weight:700;background:none;border:none;padding:0;font:inherit;font-weight:700;cursor:pointer}
@@ -295,6 +299,10 @@ const blank=()=>({role:null,name:"",email:"",phone:"",password:"",terms:false,ti
 let S=blank();
 try{const s=localStorage.getItem("kodu.proto");if(s)S=Object.assign(blank(),JSON.parse(s))}catch(e){}
 const save=()=>{try{localStorage.setItem("kodu.proto",JSON.stringify(S))}catch(e){}};
+/* Photos: only images from this page (data:) or Kodu's own storage are ever shown */
+const okImg=u=>typeof u==="string"&&!/["'()<>\s]/.test(u)&&(/^data:image\/(jpeg|png|webp);base64,/.test(u)||u.startsWith("https://nunbubpbnhjrbtdgifhc.supabase.co/storage/v1/object/"));
+const pic=(u,s)=>okImg(u)?`<img src="${u}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--line)">`:"";
+const selfAv=(ini,bg,fg)=>`<button type="button" data-act="avatar" class="selfav" aria-label="Change profile photo" style="background:${bg};color:${fg}">${okImg(S.photo)?pic(S.photo,64):ini}<span class="cam">+</span></button>`;
 
 let route="welcome", dir="fwd", err={}, history=[], anim=true;
 function go(r,back){anim=true;dir=back?"back":"fwd";if(!back)history.push(route);route=r;err={};render()}
@@ -701,7 +709,7 @@ const quote=j=>{const p=find(j.pid);const labour=j.fixed?+j.fixed:p.pricing==="j
 const STATUS={requested:["Quote requested","rev"],quoted:["Quote received","rev"],paid:["Paid, in escrow","ok"],disputed:["Problem reported","err"],done:["Completed","dark"],refunded:["Refunded","gray"],cancelled:["Cancelled","gray"]};
 const pill=(st)=>{const [t,k]=STATUS[st];return `<span class="pill ${k}">${t}</span>`};
 const stars=(r,n)=>`<span class="row" style="gap:4px;font-size:13px"><span>${[0,1,2,3,4].map(i=>`<span style="color:${i<Math.round(r)?"#F2C14E":"#D8D2C6"}">★</span>`).join("")}</span><b>${r.toFixed(1)}</b>${n?`<span class="muted">(${n})</span>`:""}</span>`;
-const av=(p,s=52)=>`<span style="width:${s}px;height:${s}px;border-radius:50%;background:${p.bg};display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:${Math.round(s*.36)}px;color:${p.bg==="#0E5A4C"||p.bg==="#D9643A"?"#fff":"#16201D"};flex-shrink:0">${p.ini}</span>`;
+const av=(p,s=52)=>okImg(p.photo)?pic(p.photo,s):`<span style="width:${s}px;height:${s}px;border-radius:50%;background:${p.bg};display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:${Math.round(s*.36)}px;color:${p.bg==="#0E5A4C"||p.bg==="#D9643A"?"#fff":"#16201D"};flex-shrink:0">${p.ini}</span>`;
 const lchip=([c,l])=>`<span class="lc ${myLangs().includes(c)?"on":""}"><b>${c}</b> <span>${l}</span></span>`;
 const badge=b=>{const m={"Verified ID":["shield","#0E5A4C","#fff"],"Licensed":["check","#16201D","#BFE3D6"],"Top rated":["star","#16201D","#F2C14E"],"Escrow protected":["lock","#fff","#0E5A4C"]}[b];return `<span class="bd" style="background:${m[2]};color:${m[1]}">${ico(m[0],m[1],14)}${b}</span>`};
 const why=p=>{const s=speaks(p);return s?`<b style="color:var(--green)">Speaks ${LNAME[s[0]]} ${s[1]}</b>`:`<b style="color:var(--green)">Translated chat</b>`};
@@ -803,13 +811,13 @@ ${err.slot?`<span class="errt">${err.slot}</span>`:""}
 ${d.menu!=null?`<div class="card col" style="gap:6px"><div class="row between"><span class="muted" style="font-weight:700">Fixed price, instant booking</span><span class="pill ok">No quote needed</span></div><div class="row between"><span>${esc(d.title)}  ·  ${mins(d.mins||60)}</span><b>${money(d.price)}</b></div><div class="row between muted"><span>Kodu service fee 10%</span><span>${money(Math.round(d.price*0.1*100)/100)}</span></div><div class="row between" style="color:var(--green);font-weight:700"><span>You pay into escrow</span><span>${money(Math.round(d.price*1.1*100)/100)}</span></div></div>`:`<div class="card col" style="gap:4px"><span class="muted" style="font-weight:700">Estimate</span><div class="row between"><span>${p.pricing==="job"?"Fixed price per job":"1.5 h × €"+p.rate}</span><b>€${(p.pricing==="job"?p.jobPrice:1.5*p.rate).toFixed(2)}</b></div><p class="muted">Final price comes in ${p.name.split(" ")[0]}'s quote. Materials and the 10% Kodu fee are shown before you pay.</p></div>`}
 <div class="foot"><button class="btn p" data-act="sendRequest">${d.menu!=null?"Book and pay":"Send request"}</button></div>`},
 
-job:()=>{const j=S.jobs2.find(x=>x.id===S.jobId);const p=find(j.pid);const q=quote(j);return `${bar()}<div class="row between"><h2>${esc(j.title)}</h2>${pill(j.status)}</div>
+job:()=>{const j=S.jobs2.find(x=>x.id===S.jobId);const p=find(j.pid);const q=quote(j);return `${bar()}<div class="row between"><h2>${esc(j.title)}</h2>${pill(j.status)}</div>${j.photos?`<div class="row" style="gap:8px">${Array.from({length:j.photos},(_,i)=>`<button type="button" class="photo done" data-jphoto="${j.id}:${i}" style="width:72px;height:72px" aria-label="Open photo ${i+1}"></button>`).join("")}</div>`:""}
 <div class="card row" style="gap:12px">${av(p,44)}<span style="flex:1"><b>${p.name}</b><span class="muted" style="display:block">${p.trade}  ·  ${j.day} ${j.slot}</span></span><button class="btn g sm" style="height:40px" data-chat="${p.id}">Chat</button></div>
 ${j.status==="requested"?`<div class="note">${ico("globe","#16201D",16)}<span>Request sent and translated to ${LNAME[native(p)]}. ${p.name.split(" ")[0]} usually replies in ~${p.reply}. Prototype: open the chat to receive the quote.</span></div>`:""}
 ${j.status!=="requested"?`<div class="card col" style="gap:0;padding:6px 16px">${[[j.fixed?"Fixed price, instant booking":p.pricing==="job"?"Fixed price for the job":"Labour  "+j.hours+" h × €"+p.rate,money(q.labour)],...(j.fixed?[]:[["Materials  "+j.matDesc+(j.deposit?"  ·  deposit":""),money(j.materials)]]),...(q.extra?[["Extra work, approved",money(q.extra)]]:[]),["Kodu service fee 10%",money(q.fee)]].map(([a,b])=>`<div class="row between" style="padding:10px 0;border-bottom:1px solid #EDE8DF;font-size:15px"><span>${a}</span><b style="font-family:Sora,sans-serif">${b}</b></div>`).join("")}<div class="row between" style="padding:12px 0;font-size:17px;color:var(--green)"><b>${j.status==="paid"||j.status==="done"?"Held in escrow":"Total to hold in escrow"}</b><b style="font-family:Sora,sans-serif">${money(q.total)}</b></div></div>`:""}
 ${j.status==="paid"?`<div class="note">${ico("lock","#16201D",16)}<span>Paid ${j.paidAt}. ${q.deposit?money(q.deposit)+" materials deposit went to "+p.name.split(" ")[0]+"; the rest is released":"Released to "+p.name.split(" ")[0]} when you confirm the job is done, or automatically 72 h after the visit.</span></div>${exCOBlock(j,p)}${j.co?"":`<div class="demo"><span class="demotag">Demo controls · not part of the app</span><div class="row wrap" style="gap:8px"><button class="btn s sm" data-sv="ecoarrive">${p.name.split(" ")[0]} finds more work</button></div></div>`}`:""}${j.status==="quoted"?exDepositNote(j,p):""}${j.status==="done"&&j.co?exCOBlock(j,p):""}
 ${j.status==="done"?`<div class="note">${ico("check","#16201D",16)}<span>Completed. ${money(q.total-(j.refund||0))} released to ${p.name.split(" ")[0]}${j.refund?" after the partial refund":""}. Receipt KD 2026 ${j.id.slice(-4)} is in your email.</span></div>`:""}
-<div class="col"><b style="font-family:Sora,sans-serif;font-size:17px">Details</b><p class="sub">${esc(j.desc||"No extra details.")}</p><div class="row wrap"><span class="chip">${j.urgency}</span>${j.photos?`<span class="chip">${j.photos} photos</span>`:""}</div></div>
+<div class="col"><b style="font-family:Sora,sans-serif;font-size:17px">Details</b><p class="sub">${esc(j.desc||"No extra details.")}</p><div class="row wrap"><span class="chip">${j.urgency}</span>${j.photos?`<span class="chip">${j.photos} photo${j.photos>1?"s":""}</span>`:""}</div></div>
 ${j.status==="quoted"&&j.ll?`<div class="note" style="${j.ll==="pending"?"background:#FBEFD0":""}">${ico("shield","#16201D",16)}<span>${j.ll==="pending"?`Quote sent to ${esc(S.llName)} for approval. You can pay once they approve.`:`Approved by ${esc(S.llName)}. You can pay now.`}</span></div>`:""}
 ${j.status==="disputed"?`<div class="note" style="background:#F9DED3">${ico("lock","#16201D",16)}<span><b>Payment on hold.</b> ${p.name.split(" ")[0]} has 48 h to respond, then Kodu proposes a resolution. Reason: ${esc(j.dispute||"")}.</span></div><div class="card col" style="gap:8px"><span class="muted" style="font-weight:700">Prototype: resolve the dispute</span><div class="row" style="gap:8px"><button class="btn g sm" style="flex:1;padding:0 8px;font-size:14px" data-resolve="partial">Refund half</button><button class="btn g sm" style="flex:1;padding:0 8px;font-size:14px" data-resolve="full">Refund all</button><button class="btn g sm" style="flex:1;padding:0 8px;font-size:14px" data-resolve="release">Release</button></div></div>`:""}
 ${j.refund?`<div class="note">${ico("check","#16201D",16)}<span>${money(j.refund)} refunded to your card. It arrives within 5 working days.</span></div>`:""}
@@ -861,7 +869,7 @@ chat:()=>{ensure();const p=find(S.view);const c=S.chats[p.id];c.unread=0;const p
 <div class="col msgs" id="msgs" style="gap:10px">${msgs}</div>
 <div style="height:12px" class="nodk"></div><div class="qr">${["What time works for you?","Can you bring the parts?","The door code is 2210","Thank you!"].map(t=>`<button class="chip" data-qr="${t}">${t}</button>`).join("")}</div><form data-form="msg" class="cta" style="gap:8px"><button type="button" class="ib" data-act="attach" aria-label="Attach photo">${ico("plus","#16201D",20)}</button><div class="in" style="flex:1;border-radius:22px;height:44px"><input name="msg" placeholder="Write in ${LNAME[myLang()]}…" autocomplete="off"></div><button class="ib" type="submit" style="background:var(--green);border:none" aria-label="Send">${ico("send","#fff",20)}</button></form></div></div><div class="dk">${nav("chats")}</div>`},
 
-me:()=>{ensure();return `${topbar()}<div class="row" style="gap:14px"><span style="width:64px;height:64px;border-radius:32px;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:22px">${(S.name||"S R").split(" ").map(x=>x[0]).join("").slice(0,2)}</span><span><h2 style="font-size:22px">${esc(S.name||"Sofia Ramírez")}</h2><span class="muted">${esc(S.email||"")}</span><span class="row wrap" style="gap:6px;margin-top:6px">${Object.entries(S.langs).map(lchip).join("")}</span></span></div>
+me:()=>{ensure();return `${topbar()}<div class="row" style="gap:14px">${selfAv((S.name||"S R").split(" ").map(x=>x[0]).join("").slice(0,2),"var(--ink)","#fff")}<span><h2 style="font-size:22px">${esc(S.name||"Sofia Ramírez")}</h2><span class="muted">${esc(S.email||"")}</span><span class="row wrap" style="gap:6px;margin-top:6px">${Object.entries(S.langs).map(lchip).join("")}</span></span></div>
 <div class="card" style="padding:4px 16px">${[["globe","Language and translation",`App in ${LNAME[myLang()]}, chat translated`],["pin","Home",esc(S.address||"Not set")+(S.landlord?"  ·  Landlord: "+esc(S.llName||"not added"):"")],["lock","Payment methods","Visa ending 4421"],["shield","Verification","Email and phone confirmed"],["star","Saved providers",S.saved.length+" saved"],["user","Privacy and data","Download or delete your data"],["chat","Help centre","Questions, safety and policies"],["shield","Legal","Terms, privacy, cookies"]].map(([i,t,s])=>`<button class="row" style="gap:12px;padding:12px 0;border-bottom:1px solid #EDE8DF;width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;text-align:left" ${t==="Help centre"?'data-go="help"':t==="Legal"?'data-legal="terms"':t==="Privacy and data"?'data-legal="privacy"':t==="Saved providers"?'data-go="saved"':'data-act="soon"'}><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico(i,"#16201D",20)}</span><span style="flex:1"><b style="font-size:16px;font-weight:500">${t}</b><span class="muted" style="display:block">${s}</span></span><span style="display:inline-flex;transform:rotate(180deg)">${ico("back","#56605C",18)}</span></button>`).join("")}</div>
 <div class="row between" style="font-size:15px"><span>Show originals under translations</span><button class="tog ${S.showOrig===false?"":"on"}" data-act="togOrig" role="switch" aria-checked="${S.showOrig!==false}"></button></div>
 <button class="btn p" data-switch="provider">Switch to the provider app</button><button class="btn s" data-act="logout">Log out</button><p class="muted center">Kodu prototype  ·  v0.2</p>
@@ -977,7 +985,7 @@ const pSpeaks=ex=>ex.langs.find(([c,l])=>c in S.langs&&(l==="Native"||l>="B2")&&
 const PST={new:["New request","rev"],quoted:["Quote sent","rev"],paid:["Booked, paid","ok"],done:["Awaiting confirmation","rev"],released:["Paid out","dark"],disputed:["Problem reported","err"],declined:["Declined","gray"],cancelled:["Cancelled","gray"]};
 const qmeta=j=>j.qtype==="range"?"range":j.qtype==="visit"?"visit":"fixed";
 const ppill=st=>{const [t,k]=PST[st];return `<span class="pill ${k}">${t}</span>`};
-const exav=(ex,s=44)=>`<span style="width:${s}px;height:${s}px;border-radius:50%;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:${Math.round(s*.36)}px;flex-shrink:0">${ex.ini}</span>`;
+const exav=(ex,s=44)=>okImg(ex.photo)?pic(ex.photo,s):`<span style="width:${s}px;height:${s}px;border-radius:50%;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:${Math.round(s*.36)}px;flex-shrink:0">${ex.ini}</span>`;
 const ex=id=>EXPATS.find(e=>e.id===id);
 const KM={Kesklinn:1.2,Kalamaja:2.4,"Põhja-Tallinn":3.1,Kadriorg:2.9,Kristiine:3.6,Mustamäe:6.1,Lasnamäe:6.5,Haabersti:8.2,Pirita:7.8,Nõmme:9.4,Telliskivi:2.2,"Õismäe":8.9};
 const km=e=>KM[e.area]||4;
@@ -1027,7 +1035,7 @@ preq:()=>{pensure();const j=S.pjobs.find(x=>x.id===S.preqId);const e=ex(j.eid);c
 <div class="card row" style="gap:12px">${exav(e)}<span style="flex:1"><b>${e.name}</b><span class="muted" style="display:block">${LNAME[e.lang]} speaking expat  ·  ${e.area}  ·  ${km(e).toFixed(1)} km${j.urgency?"  ·  "+j.urgency:""}</span><span class="row wrap" style="gap:4px;margin-top:4px">${e.langs.map(([c,l])=>`<span class="lc ${c in S.langs?"on":""}"><b>${c}</b> <span>${l}</span></span>`).join("")}</span></span><button class="btn g sm" style="height:40px" data-pchat="${e.id}">Chat</button></div>
 <div class="note">${ico("globe","#16201D",16)}<span>${sp?`You both speak ${LNAME[sp[0]]}.`:`${e.name.split(" ")[0]} writes in ${LNAME[e.lang]}. You read and reply in ${LNAME[pNative()]}, Kodu translates both ways.`}${["paid","done","released","disputed"].includes(j.status)?"":" Address is shared after payment."}</span></div>${j.instant?`<div class="note">${ico("sparkle","#16201D",16)}<span><b>Instant booking from your service menu.</b> Fixed price ${money(j.fixed)}, already paid into escrow. No quote needed.</span></div>`:""}
 ${["paid","done","disputed"].includes(j.status)?`<div class="card col" style="gap:10px"><b style="font-family:Sora,sans-serif;font-size:17px">Where you are going</b><div class="row" style="gap:12px;align-items:flex-start"><span class="eic" style="width:40px;height:40px;border-radius:12px">${ico("pin","#16201D",20)}</span><span style="flex:1"><b style="font-size:16px">${esc(e.addr)}, ${e.area}, Tallinn</b><span class="muted" style="display:block">Door code ${esc(e.code)}  ·  ${esc(e.floor)}</span></span></div><div class="row" style="gap:8px"><a class="btn p sm" style="flex:1;text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.addr+", "+e.area+", Tallinn")}" target="_blank" rel="noopener">${ico("pin","#fff",18)}Navigate</a><button class="btn g sm" style="flex:1" data-act="pcall">Call ${e.name.split(" ")[0]}</button></div></div>`:""}
-<div class="col"><b style="font-family:Sora,sans-serif;font-size:17px">Request</b><p class="sub">${esc(j.desc)}</p><div class="row wrap"><span class="chip">${ico("calendar","#16201D",16)}${j.day} ${j.slot}</span>${j.photos?`<span class="chip">${j.photos} photos</span>`:""}<span class="chip">${j.ago}</span></div>${j.photos?`<div class="row">${Array.from({length:j.photos},()=>`<span class="photo done" style="width:72px;height:72px"></span>`).join("")}</div>`:""}</div>
+<div class="col"><b style="font-family:Sora,sans-serif;font-size:17px">Request</b><p class="sub">${esc(j.desc)}</p><div class="row wrap"><span class="chip">${ico("calendar","#16201D",16)}${j.day} ${j.slot}</span>${j.photos?`<span class="chip">${j.photos} photo${j.photos>1?"s":""}</span>`:""}<span class="chip">${j.ago}</span></div>${j.photos?`<div class="row">${Array.from({length:j.photos},(_,i)=>`<button type="button" class="photo done" data-jphoto="${j.id}:${i}" style="width:72px;height:72px" aria-label="Open photo ${i+1}"></button>`).join("")}</div>`:""}</div>
 ${j.status==="new"?`<div class="row" style="gap:8px"><button class="btn g sm" style="flex:1" data-pchat="${e.id}">${ico("chat","#16201D",18)}Ask a question first</button></div><span class="muted" style="margin-top:-10px">Asking a question does not decline the request.</span>
 <form data-form="quote" class="card col" style="gap:12px"><div class="row between"><b style="font-family:Sora,sans-serif;font-size:17px">Your quote</b><button type="button" class="link" style="font-size:13px" data-act="savetpl">Save as template</button></div>
 <div class="col" style="gap:6px"><span class="muted" style="font-weight:700">Start from a template</span><div class="row wrap" style="gap:6px">${S.qtpl.map((t,i)=>`<button type="button" class="chip" style="height:32px;font-size:13px" data-tpl="${i}">${esc(t.name)}</button>`).join("")}</div></div>
@@ -1076,7 +1084,7 @@ ${(()=>{const thisWeek=S.pjobs.filter(j=>j.status==="released"&&j.date>=12&&j.da
 <div class="note">${ico("shield","#16201D",16)}<span>Kodu reports annual earnings over €2,000 to the Tax Board (DAC7). Your statement for 2026 arrives in January. <button class="link" data-receipt="statement">View statement</button></span></div>
 <div style="height:12px"></div>${pnav("pearn")}`},
 
-pme:()=>{pensure();return `${ptop()}<div class="row" style="gap:14px"><span style="width:64px;height:64px;border-radius:32px;background:var(--mint);display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-weight:700;font-size:22px">${pName().split(" ").map(x=>x[0]).join("").slice(0,2)}</span><span><h2 style="font-size:22px">${esc(pName())}</h2><span class="muted">${S.company?esc(S.company)+"  ·  ":""}${esc((S.trade||"Plumbing"))}  ·  ${esc((S.areas||"Kesklinn").split(",")[0])}</span><span class="row wrap" style="gap:6px;margin-top:6px">${S.verified?badge("Verified ID")+(["Plumbing","Electrical"].includes(pTrade())?badge("Licensed"):"")+(S.insurance?`<span class="pill ok">Insured</span>`:""):`<span class="pill rev">Verification in review</span>`}</span></span></div>
+pme:()=>{pensure();return `${ptop()}<div class="row" style="gap:14px">${selfAv(pName().split(" ").map(x=>x[0]).join("").slice(0,2),"var(--mint)","#16201D")}<span><h2 style="font-size:22px">${esc(pName())}</h2><span class="muted">${S.company?esc(S.company)+"  ·  ":""}${esc((S.trade||"Plumbing"))}  ·  ${esc((S.areas||"Kesklinn").split(",")[0])}</span><span class="row wrap" style="gap:6px;margin-top:6px">${S.verified?badge("Verified ID")+(["Plumbing","Electrical"].includes(pTrade())?badge("Licensed"):"")+(S.insurance?`<span class="pill ok">Insured</span>`:""):`<span class="pill rev">Verification in review</span>`}</span></span></div>
 ${provScoreBlock()}
 ${provPortBlock()}
 <div class="col" style="gap:8px"><div class="row between"><b style="font-family:Sora,sans-serif;font-size:17px">How you appear in search</b><button class="link" style="font-size:14px" data-act="pswitch">Full profile</button></div>${(()=>{const b=find("p1");const tr={Plumbing:"Plumber",Electrical:"Electrician",Painting:"Painter",Cleaning:"Cleaner",Handyman:"Handyman",Moving:"Mover"}[pTrade()];return pcard({...b,name:pName(),ini:pName().split(" ").map(x=>x[0]).join("").slice(0,2),trade:tr,cat:pTrade(),area:(S.areas||"Kesklinn").split(",")[0],rate:pRate(),pricing:S.pricing,jobPrice:S.jobPrice,langs:Object.entries(S.langs).length?Object.entries(S.langs):b.langs,badges:S.verified?b.badges:[]})})()}<span class="muted">This is the card expats see in results. Your languages, price and rating matter most.</span></div>
@@ -1120,7 +1128,7 @@ function pcal(){
   const sel=S.calView==="Month"&&S.calM===0?S.calDay:null;const js=sel?jobsOn(2026,9,sel):[];
   const panel=sel?`<div class="card col" style="gap:8px;background:var(--ivory)"><div class="row between"><b style="font-family:Sora,sans-serif;font-size:16px">${dn(2026,9,sel)} ${sel} October</b><span class="muted">${js.length} ${js.length===1?"job":"jobs"}</span></div>
     ${js.map(j=>{const e=ex(j.eid);const q=pq(j);const open=S.calJob===j.id;return `<div class="card col" style="gap:8px;padding:10px 12px;${open?"border-color:var(--green)":""}"><button class="row" style="gap:10px;width:100%;background:none;border:none;padding:0;font:inherit;text-align:left" data-caljob="${j.id}">${exav(e,36)}<span style="flex:1;min-width:0"><b style="font-size:15px;display:block">${e.name}</b><span class="muted" style="font-size:13px">${j.slot} to ${end(j)}  ·  ${esc(j.title)}</span></span><span class="dotc" style="background:${dot[j.status]}"></span><span style="display:inline-flex;transform:rotate(${open?"90deg":"180deg"})">${ico("back","#56605C",18)}</span></button>
-      ${open?`<div class="col" style="gap:8px;border-top:1px solid #EDE8DF;padding-top:8px"><span class="muted" style="font-size:13px">${LNAME[e.lang]} speaker  ·  ${e.area}${["paid","done","released"].includes(j.status)?", "+e.addr:""}  ·  ${km(e).toFixed(1)} km</span><p class="sub" style="font-size:14px">${esc(j.desc)}</p><div class="row wrap" style="gap:4px">${ppill(j.status)}${j.photos?`<span class="chip" style="height:26px;font-size:12px">${j.photos} photos</span>`:""}</div><div class="row between" style="font-size:14px"><span class="muted">${j.status==="new"?"Not quoted yet":j.status==="released"?"Paid out":"You receive"}</span><b style="font-family:Sora,sans-serif;color:var(--green)">${j.status==="new"?"":money(q.net)}</b></div><div class="row" style="gap:8px"><button class="btn p sm" style="flex:1" data-preq="${j.id}">${j.status==="new"?"Open and quote":"Open job"}</button><button class="btn g sm" data-pchat="${e.id}">Chat</button></div></div>`:""}</div>`}).join("")}</div>`:(S.calView==="Month"&&S.calM===0?`<p class="muted">Tap a date with dots to see its jobs.</p>`:"");
+      ${open?`<div class="col" style="gap:8px;border-top:1px solid #EDE8DF;padding-top:8px"><span class="muted" style="font-size:13px">${LNAME[e.lang]} speaker  ·  ${e.area}${["paid","done","released"].includes(j.status)?", "+e.addr:""}  ·  ${km(e).toFixed(1)} km</span><p class="sub" style="font-size:14px">${esc(j.desc)}</p><div class="row wrap" style="gap:4px">${ppill(j.status)}${j.photos?`<span class="chip" style="height:26px;font-size:12px">${j.photos} photo${j.photos>1?"s":""}</span>`:""}</div><div class="row between" style="font-size:14px"><span class="muted">${j.status==="new"?"Not quoted yet":j.status==="released"?"Paid out":"You receive"}</span><b style="font-family:Sora,sans-serif;color:var(--green)">${j.status==="new"?"":money(q.net)}</b></div><div class="row" style="gap:8px"><button class="btn p sm" style="flex:1" data-preq="${j.id}">${j.status==="new"?"Open and quote":"Open job"}</button><button class="btn g sm" data-pchat="${e.id}">Chat</button></div></div>`:""}</div>`}).join("")}</div>`:(S.calView==="Month"&&S.calM===0?`<p class="muted">Tap a date with dots to see its jobs.</p>`:"");
   return `<div class="card col" style="gap:12px">${head}<span class="row wrap" style="gap:10px;font-size:12px;color:var(--muted)"><span class="row" style="gap:4px"><i class="lg" style="background:#F2C14E"></i>requested</span><span class="row" style="gap:4px"><i class="lg" style="background:#0E5A4C"></i>booked</span><span class="row" style="gap:4px"><i class="lg" style="background:#D9643A"></i>problem</span><span class="row" style="gap:4px"><i class="lg" style="background:#16201D"></i>paid out</span></span>${body}</div>
   ${panel}
   <div class="col" style="gap:10px"><b style="font-family:Sora,sans-serif;font-size:17px">Coming up</b>${S.pjobs.filter(j=>j.status==="paid"&&j.date>=11).sort((a,b)=>a.date-b.date).map(j=>{const e=ex(j.eid);return `<button class="pc" data-preq="${j.id}" style="flex-direction:row;align-items:center;gap:12px;padding:12px 14px"><span style="width:44px;text-align:center"><b style="font-family:Sora,sans-serif;font-size:18px;display:block">${j.date}</b><span class="muted" style="font-size:11px">Oct</span></span><span style="flex:1;text-align:left"><b style="font-size:15px">${esc(j.title)}</b><span class="muted" style="display:block;font-size:13px">${e.name}  ·  ${j.slot} to ${end(j)}</span></span><b style="font-family:Sora,sans-serif;color:var(--green)">${money(pq(j).net)}</b></button>`}).join("")}</div>`;
@@ -1720,6 +1728,8 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
  *   passwords   "Forgot password?" sends a real reset email
  *   google      "Google" / "Continue with Google" signs in with Google; new users then fill in
  *               languages (and trade and documents for providers) before their profile is saved
+ *   photos      every photo tile shows the real picture (shrunk in the browser before upload) and
+ *               opens full size; both sides see a job's photos; profile pictures on the profile page
  *   files       photo and document buttons open a real file picker: ID and licence photos go
  *               to private provider storage for the admin check, request photos, problem
  *               report photos and after photos go to the job's private folder
@@ -1779,7 +1789,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
   async function loadProviders() {
     const { data, error } = await sb.from("provider_profiles")
       .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges," +
-              "users!inner(full_name, city, district, user_languages(language_code, level))," +
+              "users!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
               "services(id, title, fixed_price, duration_min, category_id)")
       .eq("verification_status", "verified").limit(1000);
     if (error) return err("providers", error);
@@ -1787,13 +1797,13 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       svcByProv[r.user_id] = r.services || [];
       let p = r.legacy_id ? find(r.legacy_id) : null;
       if (!p) p = P.find((x) => x.dbId === r.user_id);
-      if (p) { p.dbId = r.user_id; return; }
+      if (p) { p.dbId = r.user_id; if (okImg(r.users.avatar_url)) p.photo = r.users.avatar_url; return; }
       // A provider who registered in the live app: build a card for them
       const cat = catName[(r.services[0] || {}).category_id] || "Handyman";
       const name = clean(r.users.full_name) || "Kodu provider";
       const prices = r.services.map((s) => Number(s.fixed_price));
       P.push({
-        id: "u" + r.user_id, dbId: r.user_id, name,
+        id: "u" + r.user_id, dbId: r.user_id, name, photo: okImg(r.users.avatar_url) ? r.users.avatar_url : undefined,
         ini: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
         bg: "#BFE3D6", trade: TRADE[cat] || cat, cat, city: clean(r.users.city) || "Tallinn", area: clean(r.users.district || r.users.city) || "Tallinn",
         pricing: r.pricing || "hour", jobPrice: prices.length ? Math.min(...prices) : 50,
@@ -1812,6 +1822,10 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     const { data } = await api.me();
     me = data || null;
     state.me = me;
+    if (me) {
+      const { data: u } = await sb.from("users").select("avatar_url").eq("id", me.id).maybeSingle();
+      if (u && okImg(u.avatar_url)) { S.photo = u.avatar_url; save(); }
+    }
     badge();
     return me;
   }
@@ -1897,7 +1911,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
   async function loadProviderJobs() {
     if (!me || me.role !== "provider") return;
     const { data, error } = await sb.from("jobs")
-      .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, user_languages(language_code, level))")
+      .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, avatar_url, user_languages(language_code, level))")
       .in("status", ["requested", "quoted", "booked"]).order("created_at", { ascending: false }).limit(30);
     if (error) return err("provider jobs", error);
     if (typeof pensure === "function") pensure();
@@ -1907,7 +1921,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       const eid = "dbe" + r.expat_id, u = r.users || {};
       if (!EXPATS.some((e) => e.id === eid)) {
         const langs = (u.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]);
-        EXPATS.push({ id: eid, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+        EXPATS.push({ id: eid, photo: okImg(u.avatar_url) ? u.avatar_url : undefined, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
           lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: clean(r.district || u.district) || "Tallinn", since: "new", addr: clean(r.district) || "", code: "", floor: "" });
       }
       const when = r.scheduled_for ? new Date(r.scheduled_for) : nextDate("Thu", "10:00");
@@ -1919,6 +1933,13 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
     });
     for (const r of data) if (r.provider_id === me.id) await loadHistory(r.id, S.pchats && S.pchats["dbe" + r.expat_id]);
+    // Photos the expat attached, and the expat's profile picture for requests already listed
+    for (const r of data) {
+      const pj = S.pjobs.find((x) => x.dbJob === r.id);
+      if (pj) await loadJobPhotos(r.id, pj);
+      const ex = EXPATS.find((e) => e.id === "dbe" + r.expat_id);
+      if (ex && r.users && okImg(r.users.avatar_url)) ex.photo = r.users.avatar_url;
+    }
     save(); rerender();
   }
 
@@ -1985,6 +2006,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       if (r.status === "done" && j.status === "paid") { j.status = "done"; changed = true; }
       if (r.status === "cancelled" && j.status !== "cancelled") { j.status = "cancelled"; changed = true; }
       await loadHistory(r.id, S.chats[p.id]);
+      if (await loadJobPhotos(r.id, j)) changed = true;
       listen(r.id, () => S.chats[p.id], p.id);
     }
     if (changed) { save(); rerender(); }
@@ -2032,20 +2054,62 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
     return true;
   }
 
+  // Shrinks a photo in the browser before upload (phones take 4000 px pictures) and makes a small
+  // preview that is kept with the screen. Not an image (a PDF document)? The original is used.
+  function shrink(file, max, previewMax = 360) {
+    return new Promise((resolve) => {
+      if (!/^image\/(jpeg|png|webp|gif|bmp)$/.test(file.type)) return resolve({ upload: file, preview: null });
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const draw = (m, q) => {
+          const k = Math.min(1, m / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          return c;
+        };
+        const preview = draw(previewMax).toDataURL("image/jpeg", 0.72);
+        draw(max).toBlob((blob) => {
+          URL.revokeObjectURL(url);
+          const name = (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
+          resolve({ upload: blob ? new File([blob], name, { type: "image/jpeg" }) : file, preview });
+        }, "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve({ upload: file, preview: null }); };
+      img.src = url;
+    });
+  }
+
+  // Previews of picked photos, by tile: "draft:Photo 1", "doc:Front", "dp:<job>:<tile>", "fin:<job>:<tile>"
+  const pv = () => (S.pv = S.pv || {});
+  const tileKey = (el) => {
+    const d = el.dataset;
+    if (d.doc) return "doc:" + d.doc;
+    if (d.dphoto) return "draft:" + d.dphoto;
+    if (d.dp) return "dp:" + S.jobId + ":" + d.dp;
+    if (d.fin) return "fin:" + S.preqId + ":" + d.fin;
+    return null;
+  };
+
   window.addEventListener("click", (e) => {
     if (replaying) return;
     const el = e.target.closest && e.target.closest("[data-doc],[data-dphoto],[data-dp],[data-fin]");
     if (!el) return;
-    if (!me && (S.loggedIn || isSample(S.email))) return; // demo session: keep the pretend photos
+    const demo = !me && (S.loggedIn || isSample(S.email)); // demo session: photos stay in this browser only
     e.preventDefault(); e.stopImmediatePropagation();
-    pickFile().then(async (file) => {
-      if (!file) return;
-      if (file.size > 10 * 1024 * 1024) { toast("Files can be up to 10 MB", "err"); return; }
+    const tile = tileKey(el);
+    pickFile().then(async (picked) => {
+      if (!picked) return;
+      if (picked.size > 15 * 1024 * 1024) { toast("Files can be up to 15 MB", "err"); return; }
+      const { upload: file, preview } = await shrink(picked, 1600);
+      if (preview && tile) { pv()[tile] = preview; save(); }
       const d = el.dataset;
       // let the screen tick the button as before (find it again in case the screen redrew)
       const key = ["doc", "dphoto", "dp", "fin"].find((k) => d[k] !== undefined);
       const attr = "data-" + key, now = document.querySelector(`[${attr}="${CSS.escape(d[key])}"]`) || el;
       replaying = true; now.click(); replaying = false;
+      decorate();
+      if (demo) return;
       if (d.doc) { waiting.docs.push([DOC_TYPE[d.doc] || "id_card", file]); await uploadWaiting(); }
       if (d.dphoto) waiting.request.push(file);
       if (d.dp) {
@@ -2056,6 +2120,91 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
         const j = S.pjobs.find((x) => x.id === S.preqId);
         if (j && j.dbJob && await uploadToJob(j.dbJob, [file])) toast(d.fin + " photo saved to the job");
       }
+    });
+  }, true);
+
+  // A new request takes the photos picked for it, so both sides can see them
+  function attachDraftPhotos(j) {
+    if (!j) return;
+    const urls = ["Photo 1", "Photo 2"].map((k) => pv()["draft:" + k]).filter(Boolean);
+    if (urls.length) { j.photoUrls = urls; j.photos = Math.max(j.photos || 0, urls.length); }
+    delete pv()["draft:Photo 1"]; delete pv()["draft:Photo 2"];
+    save();
+  }
+
+  // Photos already uploaded to a job, as links that work for an hour
+  async function loadJobPhotos(jobId, target) {
+    if (!target || (target.photoUrlsAt && Date.now() - target.photoUrlsAt < 45 * 60 * 1000)) return false;
+    const { data: files } = await sb.storage.from("job-photos").list(String(jobId), { limit: 12, sortBy: { column: "created_at", order: "asc" } });
+    const paths = (Array.isArray(files) ? files : []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => jobId + "/" + f.name);
+    if (!paths.length) return false;
+    const { data: signed } = await sb.storage.from("job-photos").createSignedUrls(paths, 3600);
+    const urls = (Array.isArray(signed) ? signed : []).map((x) => x.signedUrl).filter((u) => okImg(u));
+    if (!urls.length) return false;
+    target.photoUrls = urls; target.photoUrlsAt = Date.now(); target.photos = Math.max(target.photos || 0, urls.length);
+    return true;
+  }
+
+  // Shows the real picture on every photo tile that has one
+  function decorate() {
+    const store = pv();
+    const jobOf = (id) => (S.jobs2 || []).find((x) => x.id === id) || (S.pjobs || []).find((x) => x.id === id);
+    document.querySelectorAll("[data-doc],[data-dphoto],[data-dp],[data-fin],[data-jphoto]").forEach((el) => {
+      let u = null;
+      if (el.dataset.jphoto) {
+        const [id, i] = el.dataset.jphoto.split(":"); const j = jobOf(id);
+        u = j && j.photoUrls ? j.photoUrls[Number(i)] : null;
+      } else {
+        const k = tileKey(el); u = k ? store[k] : null;
+        if (!el.className.includes("done")) u = null; // tile was cleared by the screen
+      }
+      if (u && okImg(u)) { el.classList.add("has-img"); el.style.backgroundImage = `url("${u}")`; }
+      else if (el.classList.contains("has-img")) { el.classList.remove("has-img"); el.style.backgroundImage = ""; }
+    });
+  }
+  let decoQueued = false;
+  new MutationObserver(() => {
+    if (decoQueued) return;
+    decoQueued = true;
+    requestAnimationFrame(() => { decoQueued = false; decorate(); });
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // Tap a photo to see it full size
+  window.addEventListener("click", (e) => {
+    const el = e.target.closest && e.target.closest("[data-jphoto].has-img");
+    if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const big = document.createElement("div");
+    big.className = "lightbox"; big.setAttribute("role", "dialog"); big.setAttribute("aria-label", "Photo");
+    const img = document.createElement("img");
+    img.src = el.style.backgroundImage.slice(5, -2); img.alt = "Job photo";
+    big.appendChild(img);
+    big.addEventListener("click", () => big.remove());
+    document.addEventListener("keydown", function esc(k) { if (k.key === "Escape") { big.remove(); document.removeEventListener("keydown", esc); } });
+    document.body.appendChild(big);
+  }, true);
+
+  // Profile photo: tap your own avatar on the profile page
+  window.addEventListener("click", (e) => {
+    const el = e.target.closest && e.target.closest('[data-act="avatar"]');
+    if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const old = picker.accept; picker.accept = "image/*";
+    pickFile().then(async (picked) => {
+      picker.accept = old;
+      if (!picked) return;
+      const { upload, preview } = await shrink(picked, 512, 160);
+      if (!preview) { toast("Please choose a JPG or PNG photo", "err"); return; }
+      if (!me) { S.photo = preview; save(); rerender(); toast("Profile photo updated"); return; }
+      const path = `${me.id}/avatar-${Date.now()}.jpg`;
+      const up = await sb.storage.from("avatars").upload(path, upload, { contentType: "image/jpeg", upsert: true });
+      if (up.error) { toast(up.error.message, "err"); return; }
+      const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+      const { error } = await sb.from("users").update({ avatar_url: url }).eq("id", me.id);
+      if (error) { toast(error.message, "err"); return; }
+      S.photo = url; save();
+      const mine = P.find((x) => x.dbId === me.id); if (mine) mine.photo = url;
+      rerender(); toast("Profile photo updated");
     });
   }, true);
 
@@ -2088,6 +2237,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       const dspText = (document.querySelector("textarea[name=dtext]") || {}).value || (S.dsp && S.dsp.t) || "";
       const was = { loggedIn: S.loggedIn, jobs: (S.jobs2 || []).length, view: S.view, pview: S.pview, preqId: S.preqId };
       tick(async () => {
+        if (act === "sendRequest" && (S.jobs2 || []).length > was.jobs) attachDraftPhotos(S.jobs2.find((x) => x.id === S.jobId));
         // Registration finished in this tab: create the real account
         if (!was.loggedIn && S.loggedIn && !me) { await createAccount(); await uploadWaiting(); }
         else if (!was.loggedIn && S.loggedIn && me) { S.googleSignup = false; save(); await syncProfile(); await uploadWaiting(); }

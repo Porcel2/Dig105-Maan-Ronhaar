@@ -20,6 +20,8 @@
  *   passwords   "Forgot password?" sends a real reset email
  *   google      "Google" / "Continue with Google" signs in with Google; new users then fill in
  *               languages (and trade and documents for providers) before their profile is saved
+ *   photos      every photo tile shows the real picture (shrunk in the browser before upload) and
+ *               opens full size; both sides see a job's photos; profile pictures on the profile page
  *   files       photo and document buttons open a real file picker: ID and licence photos go
  *               to private provider storage for the admin check, request photos, problem
  *               report photos and after photos go to the job's private folder
@@ -79,7 +81,7 @@
   async function loadProviders() {
     const { data, error } = await sb.from("provider_profiles")
       .select("user_id, legacy_id, business_name, bio, avg_rating, review_count, profile_score, pricing, hourly_rate, reply_time, badges," +
-              "users!inner(full_name, city, district, user_languages(language_code, level))," +
+              "users!inner(full_name, city, district, avatar_url, user_languages(language_code, level))," +
               "services(id, title, fixed_price, duration_min, category_id)")
       .eq("verification_status", "verified").limit(1000);
     if (error) return err("providers", error);
@@ -87,13 +89,13 @@
       svcByProv[r.user_id] = r.services || [];
       let p = r.legacy_id ? find(r.legacy_id) : null;
       if (!p) p = P.find((x) => x.dbId === r.user_id);
-      if (p) { p.dbId = r.user_id; return; }
+      if (p) { p.dbId = r.user_id; if (okImg(r.users.avatar_url)) p.photo = r.users.avatar_url; return; }
       // A provider who registered in the live app: build a card for them
       const cat = catName[(r.services[0] || {}).category_id] || "Handyman";
       const name = clean(r.users.full_name) || "Kodu provider";
       const prices = r.services.map((s) => Number(s.fixed_price));
       P.push({
-        id: "u" + r.user_id, dbId: r.user_id, name,
+        id: "u" + r.user_id, dbId: r.user_id, name, photo: okImg(r.users.avatar_url) ? r.users.avatar_url : undefined,
         ini: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
         bg: "#BFE3D6", trade: TRADE[cat] || cat, cat, city: clean(r.users.city) || "Tallinn", area: clean(r.users.district || r.users.city) || "Tallinn",
         pricing: r.pricing || "hour", jobPrice: prices.length ? Math.min(...prices) : 50,
@@ -112,6 +114,10 @@
     const { data } = await api.me();
     me = data || null;
     state.me = me;
+    if (me) {
+      const { data: u } = await sb.from("users").select("avatar_url").eq("id", me.id).maybeSingle();
+      if (u && okImg(u.avatar_url)) { S.photo = u.avatar_url; save(); }
+    }
     badge();
     return me;
   }
@@ -197,7 +203,7 @@
   async function loadProviderJobs() {
     if (!me || me.role !== "provider") return;
     const { data, error } = await sb.from("jobs")
-      .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, user_languages(language_code, level))")
+      .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, avatar_url, user_languages(language_code, level))")
       .in("status", ["requested", "quoted", "booked"]).order("created_at", { ascending: false }).limit(30);
     if (error) return err("provider jobs", error);
     if (typeof pensure === "function") pensure();
@@ -207,7 +213,7 @@
       const eid = "dbe" + r.expat_id, u = r.users || {};
       if (!EXPATS.some((e) => e.id === eid)) {
         const langs = (u.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"]);
-        EXPATS.push({ id: eid, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+        EXPATS.push({ id: eid, photo: okImg(u.avatar_url) ? u.avatar_url : undefined, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
           lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: clean(r.district || u.district) || "Tallinn", since: "new", addr: clean(r.district) || "", code: "", floor: "" });
       }
       const when = r.scheduled_for ? new Date(r.scheduled_for) : nextDate("Thu", "10:00");
@@ -219,6 +225,13 @@
       if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
     });
     for (const r of data) if (r.provider_id === me.id) await loadHistory(r.id, S.pchats && S.pchats["dbe" + r.expat_id]);
+    // Photos the expat attached, and the expat's profile picture for requests already listed
+    for (const r of data) {
+      const pj = S.pjobs.find((x) => x.dbJob === r.id);
+      if (pj) await loadJobPhotos(r.id, pj);
+      const ex = EXPATS.find((e) => e.id === "dbe" + r.expat_id);
+      if (ex && r.users && okImg(r.users.avatar_url)) ex.photo = r.users.avatar_url;
+    }
     save(); rerender();
   }
 
@@ -285,6 +298,7 @@
       if (r.status === "done" && j.status === "paid") { j.status = "done"; changed = true; }
       if (r.status === "cancelled" && j.status !== "cancelled") { j.status = "cancelled"; changed = true; }
       await loadHistory(r.id, S.chats[p.id]);
+      if (await loadJobPhotos(r.id, j)) changed = true;
       listen(r.id, () => S.chats[p.id], p.id);
     }
     if (changed) { save(); rerender(); }
@@ -332,20 +346,62 @@
     return true;
   }
 
+  // Shrinks a photo in the browser before upload (phones take 4000 px pictures) and makes a small
+  // preview that is kept with the screen. Not an image (a PDF document)? The original is used.
+  function shrink(file, max, previewMax = 360) {
+    return new Promise((resolve) => {
+      if (!/^image\/(jpeg|png|webp|gif|bmp)$/.test(file.type)) return resolve({ upload: file, preview: null });
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const draw = (m, q) => {
+          const k = Math.min(1, m / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          return c;
+        };
+        const preview = draw(previewMax).toDataURL("image/jpeg", 0.72);
+        draw(max).toBlob((blob) => {
+          URL.revokeObjectURL(url);
+          const name = (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
+          resolve({ upload: blob ? new File([blob], name, { type: "image/jpeg" }) : file, preview });
+        }, "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve({ upload: file, preview: null }); };
+      img.src = url;
+    });
+  }
+
+  // Previews of picked photos, by tile: "draft:Photo 1", "doc:Front", "dp:<job>:<tile>", "fin:<job>:<tile>"
+  const pv = () => (S.pv = S.pv || {});
+  const tileKey = (el) => {
+    const d = el.dataset;
+    if (d.doc) return "doc:" + d.doc;
+    if (d.dphoto) return "draft:" + d.dphoto;
+    if (d.dp) return "dp:" + S.jobId + ":" + d.dp;
+    if (d.fin) return "fin:" + S.preqId + ":" + d.fin;
+    return null;
+  };
+
   window.addEventListener("click", (e) => {
     if (replaying) return;
     const el = e.target.closest && e.target.closest("[data-doc],[data-dphoto],[data-dp],[data-fin]");
     if (!el) return;
-    if (!me && (S.loggedIn || isSample(S.email))) return; // demo session: keep the pretend photos
+    const demo = !me && (S.loggedIn || isSample(S.email)); // demo session: photos stay in this browser only
     e.preventDefault(); e.stopImmediatePropagation();
-    pickFile().then(async (file) => {
-      if (!file) return;
-      if (file.size > 10 * 1024 * 1024) { toast("Files can be up to 10 MB", "err"); return; }
+    const tile = tileKey(el);
+    pickFile().then(async (picked) => {
+      if (!picked) return;
+      if (picked.size > 15 * 1024 * 1024) { toast("Files can be up to 15 MB", "err"); return; }
+      const { upload: file, preview } = await shrink(picked, 1600);
+      if (preview && tile) { pv()[tile] = preview; save(); }
       const d = el.dataset;
       // let the screen tick the button as before (find it again in case the screen redrew)
       const key = ["doc", "dphoto", "dp", "fin"].find((k) => d[k] !== undefined);
       const attr = "data-" + key, now = document.querySelector(`[${attr}="${CSS.escape(d[key])}"]`) || el;
       replaying = true; now.click(); replaying = false;
+      decorate();
+      if (demo) return;
       if (d.doc) { waiting.docs.push([DOC_TYPE[d.doc] || "id_card", file]); await uploadWaiting(); }
       if (d.dphoto) waiting.request.push(file);
       if (d.dp) {
@@ -356,6 +412,91 @@
         const j = S.pjobs.find((x) => x.id === S.preqId);
         if (j && j.dbJob && await uploadToJob(j.dbJob, [file])) toast(d.fin + " photo saved to the job");
       }
+    });
+  }, true);
+
+  // A new request takes the photos picked for it, so both sides can see them
+  function attachDraftPhotos(j) {
+    if (!j) return;
+    const urls = ["Photo 1", "Photo 2"].map((k) => pv()["draft:" + k]).filter(Boolean);
+    if (urls.length) { j.photoUrls = urls; j.photos = Math.max(j.photos || 0, urls.length); }
+    delete pv()["draft:Photo 1"]; delete pv()["draft:Photo 2"];
+    save();
+  }
+
+  // Photos already uploaded to a job, as links that work for an hour
+  async function loadJobPhotos(jobId, target) {
+    if (!target || (target.photoUrlsAt && Date.now() - target.photoUrlsAt < 45 * 60 * 1000)) return false;
+    const { data: files } = await sb.storage.from("job-photos").list(String(jobId), { limit: 12, sortBy: { column: "created_at", order: "asc" } });
+    const paths = (Array.isArray(files) ? files : []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => jobId + "/" + f.name);
+    if (!paths.length) return false;
+    const { data: signed } = await sb.storage.from("job-photos").createSignedUrls(paths, 3600);
+    const urls = (Array.isArray(signed) ? signed : []).map((x) => x.signedUrl).filter((u) => okImg(u));
+    if (!urls.length) return false;
+    target.photoUrls = urls; target.photoUrlsAt = Date.now(); target.photos = Math.max(target.photos || 0, urls.length);
+    return true;
+  }
+
+  // Shows the real picture on every photo tile that has one
+  function decorate() {
+    const store = pv();
+    const jobOf = (id) => (S.jobs2 || []).find((x) => x.id === id) || (S.pjobs || []).find((x) => x.id === id);
+    document.querySelectorAll("[data-doc],[data-dphoto],[data-dp],[data-fin],[data-jphoto]").forEach((el) => {
+      let u = null;
+      if (el.dataset.jphoto) {
+        const [id, i] = el.dataset.jphoto.split(":"); const j = jobOf(id);
+        u = j && j.photoUrls ? j.photoUrls[Number(i)] : null;
+      } else {
+        const k = tileKey(el); u = k ? store[k] : null;
+        if (!el.className.includes("done")) u = null; // tile was cleared by the screen
+      }
+      if (u && okImg(u)) { el.classList.add("has-img"); el.style.backgroundImage = `url("${u}")`; }
+      else if (el.classList.contains("has-img")) { el.classList.remove("has-img"); el.style.backgroundImage = ""; }
+    });
+  }
+  let decoQueued = false;
+  new MutationObserver(() => {
+    if (decoQueued) return;
+    decoQueued = true;
+    requestAnimationFrame(() => { decoQueued = false; decorate(); });
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // Tap a photo to see it full size
+  window.addEventListener("click", (e) => {
+    const el = e.target.closest && e.target.closest("[data-jphoto].has-img");
+    if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const big = document.createElement("div");
+    big.className = "lightbox"; big.setAttribute("role", "dialog"); big.setAttribute("aria-label", "Photo");
+    const img = document.createElement("img");
+    img.src = el.style.backgroundImage.slice(5, -2); img.alt = "Job photo";
+    big.appendChild(img);
+    big.addEventListener("click", () => big.remove());
+    document.addEventListener("keydown", function esc(k) { if (k.key === "Escape") { big.remove(); document.removeEventListener("keydown", esc); } });
+    document.body.appendChild(big);
+  }, true);
+
+  // Profile photo: tap your own avatar on the profile page
+  window.addEventListener("click", (e) => {
+    const el = e.target.closest && e.target.closest('[data-act="avatar"]');
+    if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const old = picker.accept; picker.accept = "image/*";
+    pickFile().then(async (picked) => {
+      picker.accept = old;
+      if (!picked) return;
+      const { upload, preview } = await shrink(picked, 512, 160);
+      if (!preview) { toast("Please choose a JPG or PNG photo", "err"); return; }
+      if (!me) { S.photo = preview; save(); rerender(); toast("Profile photo updated"); return; }
+      const path = `${me.id}/avatar-${Date.now()}.jpg`;
+      const up = await sb.storage.from("avatars").upload(path, upload, { contentType: "image/jpeg", upsert: true });
+      if (up.error) { toast(up.error.message, "err"); return; }
+      const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+      const { error } = await sb.from("users").update({ avatar_url: url }).eq("id", me.id);
+      if (error) { toast(error.message, "err"); return; }
+      S.photo = url; save();
+      const mine = P.find((x) => x.dbId === me.id); if (mine) mine.photo = url;
+      rerender(); toast("Profile photo updated");
     });
   }, true);
 
@@ -388,6 +529,7 @@
       const dspText = (document.querySelector("textarea[name=dtext]") || {}).value || (S.dsp && S.dsp.t) || "";
       const was = { loggedIn: S.loggedIn, jobs: (S.jobs2 || []).length, view: S.view, pview: S.pview, preqId: S.preqId };
       tick(async () => {
+        if (act === "sendRequest" && (S.jobs2 || []).length > was.jobs) attachDraftPhotos(S.jobs2.find((x) => x.id === S.jobId));
         // Registration finished in this tab: create the real account
         if (!was.loggedIn && S.loggedIn && !me) { await createAccount(); await uploadWaiting(); }
         else if (!was.loggedIn && S.loggedIn && me) { S.googleSignup = false; save(); await syncProfile(); await uploadWaiting(); }
