@@ -1,7 +1,7 @@
 // POST { job_id } -> the expat confirms the job is done; held money goes to the provider minus Kodu's fee.
 // Also run every hour by the database scheduler with { auto: true } and its x-cron-secret header
 // (checked against a secret kept in the database vault): releases jobs 72 h after the visit with no dispute.
-import Stripe from "npm:stripe@17";
+import Stripe from "npm:stripe@23";
 import { adminClient, cents, cors, currentProfile, json, notify } from "../_shared/clients.ts";
 
 // Test payments (made without Stripe, no payment intent) are released without a bank transfer.
@@ -18,8 +18,10 @@ async function release(db: ReturnType<typeof adminClient>, jobId: number) {
   if (needsTransfer && (!stripe || !prov?.stripe_account_id)) return { error: "Provider has not set up payouts yet" };
   if (needsTransfer) {
     // Stripe's advice for marketplaces: check the transfers capability before every transfer
-    const acc = await stripe!.accounts.retrieve(prov!.stripe_account_id).catch(() => null);
-    if (acc?.capabilities?.transfers !== "active") return { error: "The provider's payout account is not ready yet: they need to finish setting up payouts" };
+    // deno-lint-ignore no-explicit-any
+    const acc: any = await (stripe as any).v2.core.accounts.retrieve(prov!.stripe_account_id, { include: ["configuration.recipient"] }).catch(() => null);
+    if (acc?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status !== "active")
+      return { error: "The provider's payout account is not ready yet: they need to finish setting up payouts" };
   }
   let total = 0;
   for (const p of held) {

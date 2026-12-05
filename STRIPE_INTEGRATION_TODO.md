@@ -38,26 +38,25 @@ These parameters were configured in Checkout Studio and are already set correctl
 
 ## Setup steps
 
-1. **API key.** In Stripe, open Developers, then API keys, and create a **restricted key** (`rk_test_`). Give it write access to Checkout Sessions, PaymentIntents, Transfers, Accounts and Account Links, and read access to Charges. In Supabase, open Project Settings, then Edge Functions, then Secrets, and add it as `STRIPE_SECRET_KEY`. Never paste it into chat, code or `config.js`. If a key was ever shared in chat, roll it.
-2. **Publishable key.** Already set in [prototype/src/config.js](prototype/src/config.js) as `stripePublishableKey`. It is public by design.
-3. **Connect.** In Stripe, open Connect and click Get started (choose Marketplace). Then, under Settings, Connect, Platform profile, accept platform loss liability. Providers set up payouts from the Earnings screen in the app.
-4. **Webhook.** In Stripe, open Developers, then Webhooks, and add the endpoint `https://nunbubpbnhjrbtdgifhc.supabase.co/functions/v1/stripe-webhook` with these events:
-   - `checkout.session.completed`
-   - `checkout.session.async_payment_succeeded`
-   - `checkout.session.async_payment_failed`
-   - `checkout.session.expired`
-   - `payment_intent.succeeded`
-   - `payment_intent.payment_failed`
+Done:
+- `STRIPE_SECRET_KEY` is set in Supabase, and Kodu's server can reach Stripe.
+- The publishable key is in [prototype/src/config.js](prototype/src/config.js).
+- Connect is enabled on the "kodu sandbox" account.
+- The webhook endpoint `https://nunbubpbnhjrbtdgifhc.supabase.co/functions/v1/stripe-webhook` is created, with the six Checkout and PaymentIntent events. Without a `STRIPE_WEBHOOK_SECRET`, the function fetches each event from Stripe by its id instead of trusting the request, so forged events are rejected. Adding the endpoint's signing secret as `STRIPE_WEBHOOK_SECRET` later switches it to signature checks. If you use a restricted key, give it read access to Events.
+- Provider payout accounts use Stripe Accounts v2 as marketplace recipients (Express dashboard, platform pays fees and covers losses, `stripe_balance.stripe_transfers` capability).
 
-   Add its signing secret (`whsec_`) to Supabase as `STRIPE_WEBHOOK_SECRET`.
+Still to do:
+1. **Accept platform responsibilities.** In the Stripe Dashboard, open Settings, then Connect, then Platform profile, and review and accept that Kodu pays the Stripe fees and covers losses on provider accounts. Stripe requires this before any provider payout account can be created. Until then, the Set up payouts button tells the provider that Kodu's Stripe setup is unfinished.
+2. **Roll the old secret key** if it was ever pasted anywhere outside Supabase.
 
-Until `STRIPE_SECRET_KEY` is set, Kodu stays in test mode: payments are recorded as held without a card, so the demo keeps working.
+Until a provider finishes payout setup, their jobs can be paid and held, but the money is not released to them.
 
 ## New and changed files
 
 - `supabase/functions/create-checkout-session/index.ts` (new): creates the Checkout Session, and confirms it when the customer returns.
 - `supabase/functions/stripe-webhook/index.ts`: also handles Checkout events, and marks money as held only when `payment_status` is `paid`.
 - `prototype/src/stripe.js`: the Pay button opens Stripe Checkout, and the app confirms the payment on return.
+- `supabase/functions/provider-onboarding/index.ts` and `release-payment/index.ts`: Accounts v2 provider accounts and v2 capability checks before transfers.
 
 ## How it works
 
@@ -76,7 +75,6 @@ Until `STRIPE_SECRET_KEY` is set, Kodu stays in test mode: payments are recorded
 
 ## Next steps
 
-- Move provider accounts to Stripe's Accounts v2 API, which Stripe recommends for new marketplaces.
 - Turn on Radar rules for the platform. Kodu bears fraud losses as the merchant of record.
 - Before going live, follow Stripe's go live checklist: https://docs.stripe.com/get-started/checklist/go-live
 

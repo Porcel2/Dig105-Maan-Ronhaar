@@ -9,9 +9,20 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!);
 
 Deno.serve(async (req) => {
   const signature = req.headers.get("Stripe-Signature") ?? "";
+  const body = await req.text();
+  const secret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(await req.text(), signature, Deno.env.get("STRIPE_WEBHOOK_SECRET")!);
+    if (secret) {
+      // Preferred: check Stripe's signature
+      event = await stripe.webhooks.constructEventAsync(body, signature, secret);
+    } else {
+      // Without a signing secret: never trust the request body, fetch the event from Stripe by its id instead.
+      // A forged event id does not exist in Kodu's Stripe account, so this fails for anything Stripe did not send.
+      const id = JSON.parse(body)?.id;
+      if (typeof id !== "string" || !id.startsWith("evt_")) return json({ error: "Bad event" }, 400);
+      event = await stripe.events.retrieve(id);
+    }
   } catch {
     return json({ error: "Bad signature" }, 400);
   }
