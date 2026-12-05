@@ -1,4 +1,4 @@
-/* Kodu: the screens and actions that used to answer "That screen is built next".
+/* Kodu: profile, privacy, support and sharing screens (these buttons used to lead nowhere).
  *
  *   langpick    your language: chat is translated into it and providers are matched by it
  *   homeinfo    home address and landlord details (expat)

@@ -419,7 +419,7 @@ pdone:()=>`<div class="col center" style="margin:auto;width:100%;gap:18px"><div 
 
 edone:()=>`<div class="col center" style="margin:auto;width:100%"><div style="width:120px;height:120px;border-radius:60px;background:var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 10px">${ico("home","#0E5A4C",56)}</div>
 <h2>Welcome to Kodu, ${esc(S.name.split(" ")[0]||"")}</h2><p class="sub">You will see providers who speak ${Object.keys(S.langs).join(", ")||"your languages"} first, and chat with everyone else through translation.</p>
-<div class="card" style="text-align:left;margin-top:14px"><div class="row" style="gap:12px"><div style="width:44px;height:44px;border-radius:12px;background:var(--mint);display:flex;align-items:center;justify-content:center">${ico("search","#16201D",22)}</div><div><b>Search comes next</b><div class="muted">Home, results, profile, booking and chat are the next screens to be wired in.</div></div></div></div></div>
+<div class="card" style="text-align:left;margin-top:14px"><div class="row" style="gap:12px"><div style="width:44px;height:44px;border-radius:12px;background:var(--mint);display:flex;align-items:center;justify-content:center">${ico("search","#16201D",22)}</div><div><b>Find your first provider</b><div class="muted">Search by trade, district and language, book a fixed price or ask for a quote, and chat in your own language.</div></div></div></div></div>
 <div class="foot"><button class="btn p" data-go="ehome">Find a service</button><p class="center"><button class="link" data-act="logout">Log out</button></p></div>`
 };
 
@@ -2439,7 +2439,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
 
 </script>
 <script>
-/* Kodu: the screens and actions that used to answer "That screen is built next".
+/* Kodu: profile, privacy, support and sharing screens (these buttons used to lead nowhere).
  *
  *   langpick    your language: chat is translated into it and providers are matched by it
  *   homeinfo    home address and landlord details (expat)
