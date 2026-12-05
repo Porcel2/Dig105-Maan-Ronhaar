@@ -1038,7 +1038,7 @@ function pensure(){
   S.pjobs=S.pjobs||null;S.pchats=S.pchats||{};S.avail=S.avail||null;S.pricing=S.pricing||"hour";S.jobPrice=S.jobPrice||90;S.payouts=S.payouts||[{when:"Mon 6 Oct",amt:412.5},{when:"Mon 29 Sep",amt:268}];
   S.myReplies=S.myReplies||["I can come at the booked time","Please send a photo of the problem","I am on my way","The job is finished"];
   S.qtpl=S.qtpl||[{name:"Small repair, 1 h",hours:1,materials:pMat()[1],matDesc:pMat()[0]},{name:"Standard job, 2 h",hours:2,materials:pMat()[1],matDesc:pMat()[0]},{name:"Site visit first",qtype:"visit",visitFee:25}];
-  if(!S.avail){S.avail={};["Mon","Tue","Wed","Thu","Fri"].forEach(d=>S.avail[d]=["09:00","11:00","14:00"]);S.avail.Sat=["10:00"];S.avail.Sun=[]}
+  if(!S.avail){S.avail={};["Mon","Tue","Wed","Thu","Fri"].forEach(d=>S.avail[d]=["09:00","11:00","14:00"]);S.avail.Sat=["10:00"];S.avail.Sun=[]}["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>{if(!Array.isArray(S.avail[d]))S.avail[d]=[]})
   if(!S.pjobs){const reqs=REQ_BY_CAT[pTrade()]||REQ_BY_CAT.Plumbing;const DN={Mon:13,Tue:14,Wed:15,Thu:16,Fri:17,Sat:18,Sun:19};S.pjobs=reqs.map(([t,d,ph,day,slot],i)=>({id:"r"+(i+1),eid:EXPATS[i].id,title:t,desc:d,photos:ph,day,slot,date:DN[day],status:i===2?"paid":"new",urgency:["This week","Flexible","This week"][i],hours:1.5,materials:i===2?pMat()[1]:0,matDesc:i===2?pMat()[0]:"",ago:["12 min ago","1 h ago","yesterday"][i],paidAt:i===2?"yesterday":null}));
     S.pjobs.push({id:"r0",eid:"e4",title:"Previous job: "+reqs[1][0].toLowerCase(),desc:reqs[1][1],photos:1,day:"Fri",slot:"10:00",date:9,status:"released",hours:2,materials:pMat()[1],matDesc:pMat()[0],ago:"last week",paidAt:"last week"});
     const extra=[[2,"Fri","09:00","e2","released"],[5,"Mon","14:00","e3","released"],[7,"Wed","11:00","e1","released"],[21,"Wed","09:00","e2","paid"],[23,"Fri","14:00","e4","paid"],[28,"Wed","10:00","e3","paid"],[30,"Fri","09:00","e1","paid"]];
@@ -1851,7 +1851,10 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       const t = times.filter((x) => /^\d{2}:\d{2}$/.test(x)).slice(0, 12);
       if (t.length) out[d] = t;
     }
-    return Object.keys(out).length ? out : null;
+    if (!Object.keys(out).length) return null;
+    // The screens expect every day of the week, an empty list meaning a day off
+    DAYS.forEach((d) => { if (!out[d]) out[d] = []; });
+    return out;
   }
 
   // ---------- provider profile edits after registration ----------

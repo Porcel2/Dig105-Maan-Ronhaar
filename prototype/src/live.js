@@ -87,7 +87,10 @@
       const t = times.filter((x) => /^\d{2}:\d{2}$/.test(x)).slice(0, 12);
       if (t.length) out[d] = t;
     }
-    return Object.keys(out).length ? out : null;
+    if (!Object.keys(out).length) return null;
+    // The screens expect every day of the week, an empty list meaning a day off
+    DAYS.forEach((d) => { if (!out[d]) out[d] = []; });
+    return out;
   }
 
   // ---------- provider profile edits after registration ----------
