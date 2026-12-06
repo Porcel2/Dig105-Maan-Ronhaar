@@ -90,8 +90,8 @@
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (!n.nodeValue.trim() || !n.parentElement || n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
-    let n; while ((n = walker.nextNode())) applyText(n);
-    document.querySelectorAll("[placeholder],[aria-label],[title]").forEach((el) => { if (!el.closest(SKIP)) applyAttrs(el); });
+    let n; while ((n = walker.nextNode())) { try { applyText(n); } catch (e) { /* one odd node never stops the rest */ } }
+    document.querySelectorAll("[placeholder],[aria-label],[title]").forEach((el) => { try { if (!el.closest(SKIP)) applyAttrs(el); } catch (e) {} });
     document.documentElement.lang = lang.toLowerCase();
     // Arabic reads right to left: the whole layout mirrors (rows, text, alignment)
     const dir = RTL.has(lang) ? "rtl" : "ltr";
@@ -135,16 +135,31 @@
   }
 
   // ---------- choosing the language ----------
-  function setLang(l) {
+  // Switching is all at once: the new language's words are loaded first (from this browser, then
+  // the shared cache), and only then is the screen drawn again, so it never shows half English.
+  async function setLang(l) {
     if (!NAMES[l]) return;
-    lang = l; store("kodu.uilang", l);
-    dict = l === "EN" ? {} : loadDict(l);
-    cacheLoaded.delete(l);
-    if (l !== "EN") loadCache(l);
     closeSheet();
+    if (l !== "EN" && !api()) { toast("Translated menus need the live app; this demo stays in English"); return; }
+    const next = l === "EN" ? {} : loadDict(l);
+    const ready = l === "EN" || Object.keys(next).length >= KEYS.size * 0.95;
+    if (!ready) busy(true);
+    lang = l; store("kodu.uilang", l); dict = next;
+    if (l !== "EN") { cacheLoaded.delete(l); await Promise.race([loadCache(l), new Promise((r) => setTimeout(r, 6000))]); }
+    busy(false);
     if (typeof render === "function") { try { render(); } catch (e) {} }
-    schedule();
-    if (l !== "EN" && !api()) toast("Translated menus need the live app; this demo stays in English");
+    applyAll();
+    if (want.size) fetchMissing();
+  }
+  function busy(on) {
+    let el = document.getElementById("uilangbusy");
+    if (!on) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement("div");
+    el.id = "uilangbusy"; el.setAttribute("data-notr", "");
+    el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(246,242,234,.75);display:flex;align-items:center;justify-content:center;font:600 16px/1.4 system-ui,sans-serif;color:#16201D";
+    el.textContent = "…";
+    document.body.appendChild(el);
   }
   const list = () => Object.keys(NAMES).map((c) => `<button type="button" data-uilang="${c}" class="row between" style="width:100%;gap:12px;padding:12px 4px;border:none;border-bottom:1px solid #EDE8DF;background:none;font:inherit;font-size:16px;text-align:left;cursor:pointer"><span>${NAMES[c]}</span><span class="muted" style="font-size:13px">${c === lang ? "✓ " : ""}${c}</span></button>`).join("");
   function openSheet() {
@@ -188,6 +203,12 @@
   window.KoduI18n = { get lang() { return lang; }, names: NAMES, setLang, open: openSheet, list };
 
   const start = () => {
+    // Every redraw of a screen is translated before the browser paints it, so there is no flash of English
+    if (typeof window.render === "function" && !window.render.__i18n) {
+      const draw = window.render;
+      window.render = function () { const r = draw.apply(this, arguments); if (lang !== "EN") { try { applyAll(); } catch (e) {} } return r; };
+      window.render.__i18n = true;
+    }
     observer = new MutationObserver(schedule);
     schedule();
     // Safety net: look again every 2 seconds, so nothing redrawn in an unusual way stays English
