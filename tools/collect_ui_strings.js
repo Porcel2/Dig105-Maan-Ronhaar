@@ -44,6 +44,12 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
     return { strings: [...out.entries()], errs, routes: routes.length };
   });
   const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g; const keys = []; const seen = new Set();
+  // Pop up messages (toasts) only appear after an action: take their fixed text from the code
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
+    if (!/\.(js|html)$/.test(f) || f === 'uistrings.js') continue;
+    const code = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
+    for (const m of code.matchAll(/toast\(\s*(["'`])((?:(?!\1)[^\\$]|\\.)*?)\1/g)) res.strings.push([m[2].replace(/\\(.)/g, '$1'), 'toast:' + f]);
+  }
   for (const [raw] of res.strings) {
     const k = raw.replace(/\s+/g, ' ').trim().replace(NUM, '#');
     if (!/[A-Za-z]{2}/.test(k) || /^([A-Z]{2}|[A-C][12]|kodu)$/.test(k) || k.length > 1500 || seen.has(k)) continue;

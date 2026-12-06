@@ -18,6 +18,7 @@
   const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g;
   const SKIP = "script,style,textarea,.bub,.bub2,[data-notr],.devbar,#uilangsheet";
   const ATTRS = ["placeholder", "aria-label", "title"];
+  const RTL = new Set(["AR"]);
   const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
   const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
@@ -81,17 +82,24 @@
   function applyAll() {
     queued = false;
     if (observer) observer.disconnect();
+    try { applyEverything(); } catch (e) { console.warn("[kodu i18n]", e); }
+    finally { if (observer) observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); }
+    if (want.size) fetchMissing();
+  }
+  function applyEverything() {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (!n.nodeValue.trim() || !n.parentElement || n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     let n; while ((n = walker.nextNode())) applyText(n);
     document.querySelectorAll("[placeholder],[aria-label],[title]").forEach((el) => { if (!el.closest(SKIP)) applyAttrs(el); });
     document.documentElement.lang = lang.toLowerCase();
+    // Arabic reads right to left: the whole layout mirrors (rows, text, alignment)
+    const dir = RTL.has(lang) ? "rtl" : "ltr";
+    if (document.documentElement.dir !== dir) document.documentElement.dir = dir;
     document.querySelectorAll("[data-uilang-current]").forEach((el) => { el.textContent = lang; });
-    if (observer) observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-    if (want.size) fetchMissing();
   }
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(applyAll); } };
+  // A timer, not requestAnimationFrame: animation frames pause while the page is in the background
+  const schedule = () => { if (!queued) { queued = true; setTimeout(applyAll, 16); } };
 
   // ---------- translations from the backend ----------
   const api = () => window.KoduAPI && window.KoduAPI.live && window.KoduAPI.client;
@@ -131,6 +139,8 @@
     if (!NAMES[l]) return;
     lang = l; store("kodu.uilang", l);
     dict = l === "EN" ? {} : loadDict(l);
+    cacheLoaded.delete(l);
+    if (l !== "EN") loadCache(l);
     closeSheet();
     if (typeof render === "function") { try { render(); } catch (e) {} }
     schedule();
@@ -158,11 +168,30 @@
     setLang(t.dataset.uilang);
   }, true);
 
+  // Right to left (Arabic): the page mirrors through dir="rtl"; these rules flip the few parts
+  // that are pinned to the left, and let each piece of text (names, chat, prices) take its own
+  // direction so English inside an Arabic screen still reads correctly.
+  const rtlCss = document.createElement("style");
+  rtlCss.textContent = `
+[dir=rtl] body *{unicode-bidi:plaintext}
+@media (min-width:900px){
+[dir=rtl] body:not(.phone-mode) .bnav{left:auto;right:0;border-right:none;border-left:1px solid var(--line)}
+[dir=rtl] body:not(.phone-mode) #phone.withnav .screen{padding-left:48px;padding-right:268px}
+[dir=rtl] .chatside{border-right:none;border-left:1px solid var(--line)}
+}
+[dir=rtl] [data-go="back"] svg,[dir=rtl] [aria-label="Back"] svg,[dir=rtl] [aria-label="Send"] svg,[dir=rtl] [aria-label*="Next"] svg,[dir=rtl] [aria-label*="Previous"] svg,[dir=rtl] [aria-label*="Scroll"] svg{transform:scaleX(-1)}
+[dir=rtl] input,[dir=rtl] textarea{text-align:right}
+[dir=rtl] .devbar{direction:ltr}
+`;
+  document.head.appendChild(rtlCss);
+
   window.KoduI18n = { get lang() { return lang; }, names: NAMES, setLang, open: openSheet, list };
 
   const start = () => {
     observer = new MutationObserver(schedule);
     schedule();
+    // Safety net: look again every 2 seconds, so nothing redrawn in an unusual way stays English
+    setInterval(() => { if (lang !== "EN" && !document.hidden) schedule(); }, 2000);
     if (lang !== "EN") setTimeout(() => loadCache(lang), 800); // the backend client starts a moment after the page
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
