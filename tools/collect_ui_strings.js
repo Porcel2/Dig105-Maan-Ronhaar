@@ -25,8 +25,9 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
       document.querySelectorAll('[aria-label]').forEach(i => { const t=i.getAttribute('aria-label').trim(); if (t && /[A-Za-z]{2}/.test(t) && !out.has(t)) out.set(t, route+'#aria'); });
     };
     const routes = Object.keys(SCREENS);
-    for (const role of ['expat','provider']) {
-      S = Object.assign(blank(), JSON.parse(JSON.stringify(SAMPLE[role])), {role, loggedIn:true, email:'x@example.com'}); save();
+    for (let role of ['expat','provider','expat1']) {
+      const one = role === 'expat1'; role = one ? 'expat' : role;
+      S = Object.assign(blank(), JSON.parse(JSON.stringify(SAMPLE[role])), {role, loggedIn:true, email:'x@example.com'}); if (one) S.langs = {EN:'Native'}; save();
       try { role==='expat' ? ensure() : pensure(); } catch(e) {}
       if (role==='expat') { const pid=P[0].id; S.chats=S.chats||{}; S.chats[pid]=S.chats[pid]||{pid,t:Date.now(),unread:0,msgs:[{sys:true,text:'x'},{me:true,text:'Hi'},{text:'Hello',orig:'Tere'}]};
         S.jobs2=['requested','quoted','paid','done','disputed','cancelled','refunded'].map((st,i)=>({id:'tj'+i,pid,title:'Fix a dripping tap',desc:'Kitchen tap',urgency:'This week',photos:1,day:'Mon',slot:'10:00',status:st,hours:1.5,materials:10,matDesc:'parts',fixed:45,deposit:true,providerDone:st==='paid'})); }
@@ -46,7 +47,7 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
       .forEach((t) => { if (t && !out.has(t)) out.set(t, 'words'); });
     return { strings: [...out.entries()], errs, routes: routes.length };
   });
-  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g; const keys = []; const seen = new Set();
+  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*|\b(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)\b/g; const LANG_WORD = /^(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)$/; const keys = []; const seen = new Set();
   // Pop up messages (toasts) only appear after an action: take their fixed text from the code
   for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
     if (!/\.(js|html)$/.test(f) || f === 'uistrings.js') continue;
@@ -54,7 +55,7 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
     for (const m of code.matchAll(/toast\(\s*(["'`])((?:(?!\1)[^\\$]|\\.)*?)\1/g)) res.strings.push([m[2].replace(/\\(.)/g, '$1'), 'toast:' + f]);
   }
   for (const [raw] of res.strings) {
-    const k = raw.replace(/\s+/g, ' ').trim().replace(NUM, '#');
+    const flat = raw.replace(/\s+/g, ' ').trim(); const k = LANG_WORD.test(flat) ? flat : flat.replace(NUM, '#');
     if (!/[A-Za-z]{2}/.test(k) || /^([A-Z]{2}|[A-C][12]|kodu)$/.test(k) || k.length > 1500 || seen.has(k)) continue;
     seen.add(k); keys.push(k);
   }

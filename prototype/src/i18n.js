@@ -15,7 +15,10 @@
   const NAMES = { EN: "English", ET: "Eesti", RU: "Русский", UK: "Українська", ES: "Español", DE: "Deutsch", FI: "Suomi", PT: "Português",
     FR: "Français", IT: "Italiano", LV: "Latviešu", PL: "Polski", SV: "Svenska", AR: "العربية", TR: "Türkçe", ZH: "中文" };
   const KEYS = new Set(window.UI_KEYS || []);
-  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g;
+  // Numbers and language names inside a sentence are placeholders (#): "Speak Spanish near you"
+  // and "Speak English near you" are one translation, with the language name translated on its own
+  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*|\b(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)\b/g;
+  const LANG_WORD = /^(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)$/;
   const SKIP = "script,style,textarea,.bub,.bub2,[data-notr],.devbar,#uilangsheet";
   const ATTRS = ["placeholder", "aria-label", "title"];
   const RTL = new Set(["AR"]);
@@ -47,12 +50,14 @@
   }
   function translated(orig) {
     const nums = [];
-    const key = orig.replace(/\s+/g, " ").trim().replace(NUM, (m) => { nums.push(m); return "#"; });
+    const flat = orig.replace(/\s+/g, " ").trim();
+    const key = LANG_WORD.test(flat) ? flat : flat.replace(NUM, (m) => { nums.push(m); return "#"; });
     if (!KEYS.has(key)) return null;
     const tr = dict[key];
     if (tr == null) { want.add(key); return null; }
     const lead = orig.match(/^\s*/)[0], trail = orig.match(/\s*$/)[0];
-    return lead + tr.replace(/\{(\d+)\}/g, (_, i) => (nums[+i] != null ? nums[+i] : "")) + trail;
+    const word = (v) => (LANG_WORD.test(v) && dict[v] ? dict[v] : v);
+    return lead + tr.replace(/\{(\d+)\}/g, (_, i) => (nums[+i] != null ? word(nums[+i]) : "")) + trail;
   }
 
   function applyText(node) {

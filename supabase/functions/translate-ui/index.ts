@@ -5,6 +5,7 @@
 // piece of text is translated once per language, ever. Numbers are written as # in the list;
 // they come back as {0}, {1}... so the app can put the real numbers back in the right place.
 import { adminClient, cors, json } from "../_shared/clients.ts";
+import { GLOSSARY } from "./glossary.ts";
 
 const SITE = Deno.env.get("APP_URL") ?? "https://kodu-neon.vercel.app";
 // App language code -> DeepL target language
@@ -70,6 +71,13 @@ Deno.serve(async (req) => {
   const db = adminClient();
   const { data: have } = await db.from("ui_translations").select("key, text").eq("lang", lang).in("key", keys);
   const translations: Record<string, string> = Object.fromEntries((have ?? []).map((r) => [r.key, r.text]));
+  // Hand checked words first: always used, even over an older cached machine translation
+  const fixed = keys.filter((k) => GLOSSARY[k] && GLOSSARY[k][lang]);
+  if (fixed.length) {
+    const rows = fixed.map((key) => ({ lang, key, text: GLOSSARY[key][lang] }));
+    await db.from("ui_translations").upsert(rows);
+    rows.forEach((r) => { translations[r.key] = r.text; });
+  }
   const missing = keys.filter((k) => !(k in translations));
   try {
     for (let i = 0; i < missing.length; i += 50) {
