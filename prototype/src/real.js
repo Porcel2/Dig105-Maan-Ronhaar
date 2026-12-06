@@ -16,7 +16,7 @@
   const ago = (t) => { const d = Math.floor((Date.now() - new Date(t)) / DAY); return d < 1 ? "today" : d === 1 ? "yesterday" : d < 14 ? d + " days ago" : d < 60 ? Math.round(d / 7) + " weeks ago" : Math.round(d / 30) + " months ago"; };
   const short = (n) => { const w = String(n || "Customer").trim().split(/\s+/); return w[0] + (w[1] ? " " + w[1][0] + "." : ""); };
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-  const rerender = (...screens) => { if (typeof route !== "undefined" && screens.includes(route)) render(); };
+  const rerender = (...screens) => { if (typeof route !== "undefined" && screens.includes(route)) (window.keepTyping || ((f) => f()))(render); };
   let who = null;
 
   // ---------- saved providers (expat) ----------

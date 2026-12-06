@@ -27,6 +27,20 @@
  *               report photos and after photos go to the job's private folder
  * Without a backend nothing here runs and the prototype stays in demo mode.
  */
+
+/** Runs a redraw without losing what the person is typing: the focused field's text and cursor,
+ *  and the text of every named field, are put back after the screen is drawn again. */
+window.keepTyping = function (draw) {
+  const a = document.activeElement;
+  const focused = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && a.name ? { name: a.name, form: a.form && a.form.dataset.form, start: a.selectionStart, end: a.selectionEnd } : null;
+  const typed = [...document.querySelectorAll("input[name], textarea[name]")]
+    .filter((el) => el.type !== "checkbox" && el.type !== "radio" && el.type !== "file" && el.value)
+    .map((el) => ({ name: el.name, form: el.form && el.form.dataset.form, value: el.value }));
+  draw();
+  const find = (x) => document.querySelector((x.form ? `form[data-form="${x.form}"] ` : "") + `[name="${x.name}"]`);
+  typed.forEach((x) => { const el = find(x); if (el && !el.value) el.value = x.value; });
+  if (focused) { const el = find(focused); if (el) { el.focus(); try { el.setSelectionRange(focused.start, focused.end); } catch (e) {} } }
+};
 (function () {
   const api = window.KoduAPI;
   if (!api || !api.live) return;
@@ -70,7 +84,8 @@
     }
     el.textContent = me ? "● Live · " + me.full_name : "● Live database";
   }
-  const rerender = () => { try { render(); } catch (e) { /* screen not ready */ } };
+  // Background redraws keep whatever the person is typing (chat box, forms)
+  const rerender = () => { try { keepTyping(render); } catch (e) { /* screen not ready */ } };
 
   // ---------- providers ----------
   async function loadReference() {
@@ -257,23 +272,49 @@
   }
 
   /** Live messages from the other person on a saved job */
-  function listen(jobId, chatOf, viewKey) {
-    if (subscribed.has(jobId)) return;
-    subscribed.add(jobId);
-    api.onMessage(jobId, (m) => {
-      if (me && m.sender_id === me.id) return;
-      const c = chatOf();
-      if (!c) return;
-      c.msgs.push({ text: clean(m.translated_text), orig: clean(m.original_text), when: "now", dbMsg: m.id });
-      c.t = Date.now(); c.unread = (c.unread || 0) + 1; save();
-      if ((route === "chat" && S.view === viewKey) || (route === "pchat" && S.pview === viewKey)) rerender();
-      toast("New message");
-    });
+  // Open chats, per account: job id -> { chatOf, viewKey }. Realtime pushes new messages, and a
+  // poll every few seconds catches anything realtime missed, so no message is ever lost.
+  const liveChats = new Map();
+  const unsubs = [];
+  function addIncoming(m, chatOf, viewKey, how) {
+    if (!me || m.sender_id === me.id) return false;
+    const c = chatOf();
+    if (!c || c.msgs.some((x) => x.dbMsg === m.id)) return false;
+    c.msgs.push({ text: clean(m.translated_text || m.original_text), orig: clean(m.original_text), when: how, dbMsg: m.id });
+    c.t = Date.now();
+    const open = (route === "chat" && S.view === viewKey) || (route === "pchat" && S.pview === viewKey);
+    if (!open) c.unread = (c.unread || 0) + 1;
+    save();
+    if (open) rerender(); else toast("New message");
+    return true;
   }
+  function listen(jobId, chatOf, viewKey) {
+    const key = (me ? me.id : 0) + ":" + jobId;
+    liveChats.set(jobId, { chatOf, viewKey });
+    if (subscribed.has(key)) return;
+    subscribed.add(key);
+    const uid = me && me.id;
+    unsubs.push(api.onMessage(jobId, (m) => { if (me && me.id === uid) addIncoming(m, chatOf, viewKey, "now"); }));
+  }
+  /** Forget every chat subscription: used when the account changes in this tab */
+  function stopListening() {
+    unsubs.splice(0).forEach((u) => { try { u(); } catch (x) {} });
+    subscribed.clear(); liveChats.clear(); loadedHistory.clear();
+  }
+  setInterval(async () => {
+    if (!me || document.hidden || !["chat", "pchat"].includes(route)) return;
+    const viewKey = route === "chat" ? S.view : S.pview;
+    for (const [jobId, l] of liveChats) {
+      if (l.viewKey !== viewKey) continue;
+      const { data } = await api.messages(jobId);
+      (data || []).forEach((m) => addIncoming(m, l.chatOf, l.viewKey, "now"));
+    }
+  }, 4000);
 
-  async function sendLive(jobId, text) {
-    const { error } = await api.sendMessage(jobId, text);
-    if (error) err("message", error);
+  async function sendLive(jobId, text, local) {
+    const { data, error } = await api.sendMessage(jobId, text);
+    if (error) { err("message", error); return; }
+    if (local && data && data.id) { local.dbMsg = data.id; save(); }
   }
 
   // ---------- provider: real requests and quotes ----------
@@ -325,6 +366,18 @@
       if (r.status === "requested" && S.pjobsSeen && !firstLoad) toast("New request: " + clean(r.title));
       if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
     });
+    // After a reload the jobs are already saved, but the customer cards and listeners are not
+    data.forEach((r) => {
+      const eid = "dbe" + r.expat_id, u = r.users || {};
+      if (!EXPATS.some((e) => e.id === eid)) {
+        const langs = (u.user_languages || []).map((l) => [l.language_code.trim().toUpperCase(), FROM_DB[l.level] || "B1"])
+          .sort((a, b) => ["Native", "C2", "C1", "B2", "B1", "A2", "A1"].indexOf(a[1]) - ["Native", "C2", "C1", "B2", "B1", "A2", "A1"].indexOf(b[1]));
+        EXPATS.push({ id: eid, photo: okImg(u.avatar_url) ? u.avatar_url : undefined, name: clean(u.full_name) || "Kodu customer", ini: clean(u.full_name || "K").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+          lang: (langs[0] || ["EN"])[0], langs: langs.length ? langs : [["EN", "C1"]], area: clean(r.district || u.district) || "Tallinn", since: "new", addr: clean(r.district) || "", code: "", floor: "" });
+      }
+      if (S.pchats && !S.pchats[eid]) S.pchats[eid] = { eid, t: Date.now(), unread: 0, msgs: [{ sys: true, text: "Request from the live app · translated automatically" }] };
+      if (r.provider_id === me.id) listen(r.id, () => S.pchats[eid], eid);
+    });
     for (const r of data) if (r.provider_id === me.id) await loadHistory(r.id, S.pchats && S.pchats["dbe" + r.expat_id]);
     // Photos the expat attached, and the expat's profile picture for requests already listed
     for (const r of data) {
@@ -363,8 +416,9 @@
   const loadedHistory = new Set();
 
   async function loadHistory(jobId, chat) {
-    if (loadedHistory.has(jobId) || !chat) return;
-    loadedHistory.add(jobId);
+    const key = (me ? me.id : 0) + ":" + jobId;
+    if (loadedHistory.has(key) || !chat) return;
+    loadedHistory.add(key);
     const { data } = await api.messages(jobId);
     if (!data || !data.length) return;
     const known = new Set(chat.msgs.filter((m) => m.dbMsg).map((m) => m.dbMsg));
@@ -663,13 +717,13 @@
         if (form === "msg" && me) {
           const job = (S.jobs2 || []).filter((x) => x.pid === was.view && x.dbId).pop();
           const c = S.chats[was.view], last = c && [...c.msgs].reverse().find((m) => m.me);
-          if (job && last) await sendLive(job.dbId, last.text);
+          if (job && last) await sendLive(job.dbId, last.text, last);
         }
         // Provider chat message
         if (form === "pmsg" && me) {
           const j = S.pjobs.find((x) => x.eid === was.pview && x.dbJob);
           const c = S.pchats[was.pview], last = c && [...c.msgs].reverse().find((m) => m.me);
-          if (j && last) await sendLive(j.dbJob, last.text);
+          if (j && last) await sendLive(j.dbJob, last.text, last);
         }
         // Provider quote
         if (form === "quote" && me) {
@@ -784,6 +838,7 @@
     try {
       toast("Switching to " + (to === "provider" ? "Mart, the test provider" : "Sofía, the test customer") + "…");
       if (me) { await api.signOut(); me = null; state.me = null; }
+      stopListening();
       const { error } = await api.signIn(TEST[to], TEST_PASSWORD);
       if (error) { toast(error.message, "err"); return; }
       await refreshMe();

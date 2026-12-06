@@ -144,7 +144,7 @@
     /** cb(message) for each new message on this job; returns an unsubscribe function */
     onMessage: (jobId, cb) => {
       if (!live) return () => {};
-      const ch = sb.channel(`job-${jobId}`)
+      const ch = sb.channel(`job-${jobId}-${Math.random().toString(36).slice(2, 8)}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `job_id=eq.${jobId}` }, (p) => cb(p.new))
         .subscribe();
       return () => sb.removeChannel(ch);
