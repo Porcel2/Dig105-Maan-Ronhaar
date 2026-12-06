@@ -3544,7 +3544,7 @@ window.UI_KEYS = ["Expat","Provider","Cookies on Kodu.","We use necessary cookie
     if (!sb || cacheLoaded.has(l)) return;
     cacheLoaded.add(l);
     for (let from = 0; from < 5000; from += 1000) {
-      const { data, error } = await sb.from("ui_translations").select("key, text").eq("lang", l).range(from, from + 999);
+      const { data, error } = await sb.from("ui_translations").select("key, text").eq("lang", l).order("key").range(from, from + 999); // ordered, or pages overlap
       if (error || !data) break;
       data.forEach((r) => { dict[r.key] = fixSpacing(r.key, r.text); });
       if (data.length < 1000) break;
