@@ -261,7 +261,7 @@ document.addEventListener("submit",e=>{
 /* entry points */
 
 document.addEventListener("click",e=>{const t=e.target.closest('[data-act="pstart"]');if(!t)return;pensure();S.ptab="Availability";history=[];go("pjobs")});
-if(S.loggedIn&&S.role==="provider"){route="phome";render()}
+if(S.loggedIn&&S.role==="provider"){route="phome";try{render()}catch(e){console.error(e);setTimeout(()=>{try{render()}catch(x){}},1500)}}
 
 document.addEventListener("input",ev=>{const f=ev.target.closest("form[data-form=quote]");if(!f)return;const j=S.pjobs.find(x=>x.id===S.preqId);const q=pq({...j,hours:f.hours?(+f.hours.value||0):j.hours,hoursMax:f.hoursMax?(+f.hoursMax.value||0):j.hoursMax,visitFee:f.visitFee?(+f.visitFee.value||0):j.visitFee,materials:f.materials?(+f.materials.value||0):0});const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=money(v)};set("qn",q.net);set("qf",q.fee);set("qg",q.gross)});
 
