@@ -41,6 +41,9 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
     }
     S = blank(); save();
     for (const r of ['welcome','landing','role','account','langs','login']) { try { route=r; render(); collect(r);} catch(e){} }
+    // Words that are joined onto names and places in cards: trades, categories, language names
+    [...P.map((x) => x.trade), ...P.map((x) => x.cat), ...Object.values(LNAME), ...(typeof TRADE !== 'undefined' ? Object.values(TRADE) : [])]
+      .forEach((t) => { if (t && !out.has(t)) out.set(t, 'words'); });
     return { strings: [...out.entries()], errs, routes: routes.length };
   });
   const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g; const keys = []; const seen = new Set();
