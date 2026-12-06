@@ -65,7 +65,7 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
     for (const m of code.matchAll(/toast\(\s*(["'`])((?:(?!\1)[^\\$]|\\.)*?)\1/g)) res.strings.push([m[2].replace(/\\(.)/g, '$1'), 'toast:' + f]);
   }
   // Labels that only show with live data
-  for (const s of ['Follow complaint KOD-1001']) res.strings.push([s, 'manual']);
+  for (const s of ['Follow complaint KOD-1001', 'Message from Kodu KOD-1001', 'Message from Kodu', 'New from Kodu', 'Kodu opened this case', 'Kodu wrote to you', 'tap to read and reply', 'Kodu is looking into: Fix a dripping tap', 'A problem was reported on this job. Kodu writes to you here, and only Kodu reads your replies.']) res.strings.push([s, 'manual']);
   for (const [raw] of res.strings) {
     const k = raw.replace(/\s+/g, ' ').trim().replace(NUM, '#');
     if (!/[A-Za-z]{2}/.test(k) || /^([A-Z]{2}|[A-C][12]|kodu)$/.test(k) || k.length > 1500 || seen.has(k)) continue;

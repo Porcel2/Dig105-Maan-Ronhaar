@@ -40,9 +40,11 @@
   .msg { padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); max-width: 85%; }
   .msg.kodu { background: var(--mint); border: none; margin-left: auto; }
   .sys { font-size: 12px; color: var(--muted); text-align: center; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; } .thread { display: grid; gap: 6px; align-content: start; max-height: 340px; overflow: auto; padding: 2px; }
+  .msg.them { margin-left: 0; } .msg.other { background: #F1EEE7; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 10; }
-  @media (max-width: 760px) { .hide-sm { display: none; } .grid2 { grid-template-columns: 1fr; } nav.tabs { top: 0; position: static; } }
+  @media (max-width: 760px) { .hide-sm { display: none; } .grid2, .grid3 { grid-template-columns: 1fr; } nav.tabs { top: 0; position: static; } }
 </style>
 </head>
 <body>
@@ -79,7 +81,7 @@ const STATUS = { open: "Open", in_review: "In review", resolved: "Resolved", rej
 const TABS = [["overview", "Overview"], ["complaints", "Complaints"], ["problems", "Problems"], ["support", "Support"], ["providers", "Providers"], ["people", "People"], ["jobs", "Jobs"], ["payments", "Payments"], ["activity", "Activity"]];
 let tab = (location.hash || "#overview").slice(1);
 if (!TABS.some(([k]) => k === tab)) tab = "overview";
-let me = null, data = {}, ui = { cFilter: "active", open: null, peopleQ: "", jobsFilter: "" };
+let me = null, data = {}, ui = { cFilter: "active", open: null, openJob: null, peopleQ: "", jobsFilter: "" };
 
 function toast(msg, bad) { const d = document.createElement("div"); d.className = "toast"; if (bad) d.style.background = "var(--terra-ink)"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
 
@@ -129,7 +131,7 @@ async function load(show) {
       sb.from("payments").select("id, job_id, amount, kodu_fee, method, status, stripe_payment_intent, stripe_transfer, paid_at, released_at, jobs(title)").order("id", { ascending: false }).limit(200),
       sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
       sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
-      sb.from("jobs").select("id, title, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, sent_at)").eq("status", "disputed").order("created_at", { ascending: false }),
+      sb.from("jobs").select("id, title, district, created_at, expat_id, provider_id, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, sent_at, sender_id)").eq("status", "disputed").order("created_at", { ascending: false }),
       sb.rpc("admin_complaints"),
       sb.from("complaint_updates").select("id, complaint_id, from_admin, kind, body, created_at").order("created_at", { ascending: true }).limit(2000),
       sb.from("admin_actions").select("id, action, target, detail, created_at, users(full_name)").order("created_at", { ascending: false }).limit(150),
@@ -209,7 +211,7 @@ function complaintsView() {
   const filters = [["active", "Open and in review"], ["high", "High priority"], ["closed", "Closed"], ["all", "All"]];
   return `<section class="card"><div class="row between"><h2>Complaints</h2><div class="row">${filters.map(([k, t]) => `<button class="${k === f ? "ok" : "no"}" data-cfilter="${k}">${t}</button>`).join("")}</div></div>
   ${list.length ? `<table><tr><th>Ref</th><th>Complaint</th><th class="hide-sm">From</th><th class="hide-sm">About</th><th>Status</th><th class="hide-sm">Updated</th></tr>
-  ${list.map((c) => `<tr class="click" data-open="${c.id}"><td><b>KOD-${c.id}</b>${c.priority === "high" ? `<br><span class="pill high">High</span>` : ""}</td>
+  ${list.map((c) => `<tr class="click" data-open="${c.id}"><td><b>KOD-${c.id}</b>${c.priority === "high" ? `<br><span class="pill high">High</span>` : ""}${c.opened_by_kodu ? `<br><span class="pill held">Opened by Kodu</span>` : ""}</td>
     <td><b>${esc(c.subject)}</b><br><span class="muted">${esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}</span>${c.waiting_for_kodu && ["open", "in_review"].includes(c.status) ? `<br><span class="pill pending">Waiting for Kodu</span>` : ""}</td>
     <td class="hide-sm">${esc(c.user_name)}<br><span class="muted">${esc(c.user_role)}</span></td>
     <td class="hide-sm">${c.against_name ? esc(c.against_name) + `<br><span class="muted">${esc(c.against_role)}</span>${c.against_suspended ? ` <span class="pill suspended">Suspended</span>` : ""}` : `<span class="muted">—</span>`}</td>
@@ -238,14 +240,46 @@ function complaintDetail(c) {
 function problems() {
   const rows = data.disputes;
   if (!rows.length) return `<section class="card"><h2>Problems to settle</h2><p class="muted">No open problems. When a customer reports a problem on a job, the money stays held and the job appears here.</p></section>`;
-  return `<section class="card"><h2>Problems to settle</h2><table><tr><th>Job</th><th>People</th><th>Held</th><th>Latest message</th><th></th></tr>` + rows.map((j) => {
+  return `<section class="card"><h2>Problems to settle</h2><p class="muted" style="margin-top:-6px">Open a problem to read the chat between them and write privately to the customer, the provider, or both.</p><table><tr><th>Job</th><th>People</th><th>Held</th><th class="hide-sm">Latest message</th><th></th></tr>` + rows.map((j) => {
     const held = (j.payments || []).filter((p) => p.status === "held").reduce((a, p) => a + Number(p.amount), 0);
-    const last = (j.messages || []).sort((a, b) => new Date(b.sent_at) - new Date(a.sent_at))[0];
-    return `<tr><td>${esc(j.title)}<br><span class="muted">#${j.id} · ${esc(j.district || "")}</span></td>
+    const last = (j.messages || []).slice().sort((a, b) => new Date(b.sent_at) - new Date(a.sent_at))[0];
+    const waiting = caseFor(j, "customer") && caseFor(j, "customer").waiting_for_kodu || caseFor(j, "provider") && caseFor(j, "provider").waiting_for_kodu;
+    return `<tr class="click" data-openjob="${j.id}"><td><b>${esc(j.title)}</b><br><span class="muted">#${j.id} · ${esc(j.district || "")}</span>${waiting ? `<br><span class="pill pending">Reply waiting</span>` : ""}</td>
       <td>${esc(j.expat && j.expat.full_name)}<br><span class="muted">${esc(j.provider ? j.provider.business_name : "")}</span></td>
-      <td><b>${eur(held)}</b></td><td class="muted">${esc(last ? last.original_text : "")}</td>
-      <td><div class="row"><button class="ok" data-settle="${j.id}:release">Pay provider</button><button class="no" data-settle="${j.id}:split:0.5">Split 50/50</button><button class="no" data-settle="${j.id}:refund">Refund customer</button></div></td></tr>`;
+      <td><b>${eur(held)}</b></td><td class="muted hide-sm">${esc(last ? last.original_text.slice(0, 90) : "")}</td>
+      <td><div class="row"><button class="ok" data-settle="${j.id}:release">Pay provider</button><button class="no" data-settle="${j.id}:split:0.5">Split 50/50</button><button class="no" data-settle="${j.id}:refund">Refund customer</button></div></td></tr>
+      ${ui.openJob === j.id ? `<tr><td colspan="5">${disputeDetail(j)}</td></tr>` : ""}`;
   }).join("") + `</table></section>`;
+}
+
+// The newest case thread this person has on the job (their own complaint, or one Kodu opened for them)
+function caseFor(j, party) {
+  const uid = party === "customer" ? j.expat_id : j.provider_id;
+  const all = data.complaints.filter((c) => c.job_id === j.id && c.user_id === uid);
+  return all.find((c) => ["open", "in_review"].includes(c.status)) || all[0] || null;
+}
+
+function disputeDetail(j) {
+  const cust = (j.expat && j.expat.full_name) || "Customer", prov = (j.provider && j.provider.business_name) || "Provider";
+  const chat = (j.messages || []).slice().sort((a, b) => new Date(a.sent_at) - new Date(b.sent_at)).slice(-12);
+  const thread = (party, name) => {
+    const c = caseFor(j, party);
+    const msgs = c ? c.updates.map((u) => u.kind === "status" ? `<div class="sys">${esc(u.body)} · ${when(u.created_at)}</div>`
+      : `<div class="msg ${u.from_admin ? "kodu" : ""}">${u.from_admin ? "<b>Kodu:</b> " : `<b>${esc(name.split(" ")[0])}:</b> `}${esc(u.body)} <span class="muted" style="font-size:12px">${when(u.created_at)}</span></div>`).join("") : "";
+    const intro = c ? `<div class="muted" style="font-size:12px">KOD-${c.id} · ${c.opened_by_kodu ? "opened by Kodu" : "their complaint"} · ${STATUS[c.status]}</div>`
+      : `<div class="muted" style="font-size:13px">No private thread yet. Your first message opens one in ${esc(name.split(" ")[0])}'s app under Complaints.</div>`;
+    return `<div><h3>${party === "customer" ? "Customer" : "Provider"} · ${esc(name)}</h3>${intro}<div class="thread">${c && c.details && !c.opened_by_kodu ? `<div class="msg"><b>Report:</b> ${esc(c.details)}</div>` : ""}${msgs}</div>
+      <form class="row" data-dmsg="${j.id}:${party}" style="margin-top:8px"><input name="dm" data-key="${j.id}${party}" placeholder="Write privately to ${esc(name.split(" ")[0])}" style="flex:1"><button class="ok" type="submit">Send</button></form></div>`;
+  };
+  return `<div class="detail">
+    <div class="grid3">
+      <div><h3>Chat between them</h3><div class="thread">${chat.length ? chat.map((m) => `<div class="msg other ${m.sender_id === j.provider_id ? "" : "them"}"><b>${esc((m.sender_id === j.provider_id ? prov : cust).split(" ")[0])}:</b> ${esc(m.original_text)} <span class="muted" style="font-size:12px">${when(m.sent_at)}</span></div>`).join("") : `<span class="muted">No chat messages.</span>`}</div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">Shown in the language each person wrote. They cannot see what Kodu writes to the other person.</p></div>
+      ${thread("customer", cust)}
+      ${thread("provider", prov)}
+    </div>
+    <form class="row" data-dmsg="${j.id}:both"><input name="dm" data-key="${j.id}both" placeholder="Write the same message to both, for example asking each side for photos" style="flex:1"><button class="no" type="submit">Send to both</button></form>
+  </div>`;
 }
 
 function support() {
@@ -315,7 +349,7 @@ function paymentsView() {
 function activity() { return `<section class="card"><h2>Admin activity</h2>${activityRows(data.actions)}</section>`; }
 function activityRows(rows) {
   if (!rows.length) return `<p class="muted">No admin decisions yet. Approvals, settlements, complaint decisions and suspensions are recorded here.</p>`;
-  const label = { verify: "Approved", reject: "Rejected", complaint: "Complaint", suspend: "Suspended", unsuspend: "Restored", settle: "Settled problem" };
+  const label = { verify: "Approved", reject: "Rejected", complaint: "Complaint", suspend: "Suspended", unsuspend: "Restored", settle: "Settled problem", dispute_message: "Wrote about" };
   return `<table><tr><th>When</th><th>Admin</th><th>Action</th><th>Detail</th></tr>` + rows.map((a) => `<tr><td class="muted">${when(a.created_at)}</td><td>${esc(a.users ? a.users.full_name : "")}</td><td><b>${esc(label[a.action] || a.action)}</b> ${esc(a.target)}</td><td class="muted">${esc(a.detail || "")}</td></tr>`).join("") + `</table>`;
 }
 
@@ -359,13 +393,32 @@ function wire() {
     b.disabled = true;
     await rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" }, b.dataset.ok === "1" ? "Provider approved" : "Provider rejected");
   });
-  app.querySelectorAll("[data-settle]").forEach((b) => b.onclick = async () => {
+  app.querySelectorAll("[data-openjob]").forEach((r) => r.onclick = (e) => { if (e.target.closest("button")) return; const id = Number(r.dataset.openjob); ui.openJob = ui.openJob === id ? null : id; draw(); });
+  app.querySelectorAll("form[data-dmsg]").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const [job, who] = f.dataset.dmsg.split(":");
+    const body = f.dm.value.trim();
+    if (!body) return toast("Write a message first", true);
+    f.querySelector("button").disabled = true;
+    for (const party of who === "both" ? ["customer", "provider"] : [who]) {
+      const { error } = await sb.rpc("admin_message_party", { job: Number(job), party, body });
+      if (error) { toast(error.message, true); f.querySelector("button").disabled = false; return; }
+    }
+    f.dm.value = ""; toast(who === "both" ? "Sent to both" : "Sent to the " + who); load();
+  });
+  app.querySelectorAll("[data-settle]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
     const [job, decision, share] = b.dataset.settle.split(":");
     const label = { release: "pay the provider in full", refund: "refund the customer in full", split: "split the price 50/50" }[decision];
     if (!confirm("Settle this problem and " + label + "? This cannot be undone.")) return;
     app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = true);
     const { data: out, error } = await sb.functions.invoke("resolve-dispute", { body: { job_id: Number(job), decision, provider_share: share ? Number(share) : undefined } });
     if (error || (out && out.error)) { toast((out && out.error) || error.message, true); app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = false); return; }
+    const outcome = { release: "the provider is paid in full", refund: "the customer gets a full refund", split: "the price is split 50/50 between customer and provider" }[decision];
+    const jobRow = data.disputes.find((x) => x.id === Number(job));
+    for (const c of data.complaints.filter((x) => x.job_id === Number(job) && ["open", "in_review"].includes(x.status))) {
+      await sb.rpc("admin_update_complaint", { complaint: c.id, new_status: "resolved", reply: "Kodu settled the problem on " + (jobRow ? jobRow.title : "this job") + ": " + outcome + "." });
+    }
     toast("Problem settled"); load();
   });
   app.querySelectorAll("form[data-reply]").forEach((f) => f.onsubmit = async (e) => {

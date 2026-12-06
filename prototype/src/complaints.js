@@ -52,6 +52,11 @@
     });
   }
 
+  // A message from Kodu the person has not opened yet
+  const adminCount = (c) => (c.updates || []).filter((u) => u.from_admin && u.kind === "message").length;
+  const unread = (c) => ["open", "in_review"].includes(c.status) && adminCount(c) > ((S.cSeen || {})[c.id] || 0);
+  const markRead = (c) => { S.cSeen = S.cSeen || {}; if (S.cSeen[c.id] !== adminCount(c)) { S.cSeen[c.id] = adminCount(c); save(); } };
+
   // ---------- screens ----------
   Object.assign(SCREENS, {
     complaints: () => {
@@ -61,7 +66,7 @@
         const last = (c.updates || []).filter((u) => u.from_admin).slice(-1)[0];
         return `<button class="card col" data-complaint="${c.id}" style="gap:6px;text-align:left;cursor:pointer;font:inherit;width:100%">
 <span class="row between" style="width:100%"><span class="muted" style="font-size:12px">${ref(c.id)} · ${when(c.created_at)}</span>${pillOf(c.status)}</span>
-<b style="font-size:16px">${esc(c.subject)}</b><span class="muted" style="font-size:13px">${esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}</span>
+<b style="font-size:16px">${esc(c.subject)}</b><span class="muted" style="font-size:13px">${c.opened_by_kodu ? "Message from Kodu" : esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}</span>${unread(c) ? `<span class="pill" style="align-self:flex-start;background:var(--accent,#E0673A);color:#fff">New from Kodu</span>` : ""}
 ${last ? `<span style="font-size:13px;color:var(--green)">Kodu: ${esc(last.body.slice(0, 90))}${last.body.length > 90 ? "…" : ""}</span>` : ""}</button>`;
       }).join("");
       return `${bar()}${head("Complaints", "Tell Kodu when something went wrong. A person reads every complaint and you can follow it here.")}
@@ -87,6 +92,7 @@ ${jobs.length ? `<label class="f"><span class="l">Which job is it about?</span><
     complaint: () => {
       const c = (S.complaints || []).find((x) => String(x.id) === String(S.complaintId));
       if (!c) return `${bar()}${head("Complaint", "This complaint could not be found.")}`;
+      markRead(c);
       const steps = [["Received", true], ["In review", c.status !== "open"], [c.status === "rejected" ? "Closed" : "Resolved", ["resolved", "rejected"].includes(c.status)]];
       const open = ["open", "in_review"].includes(c.status);
       const convo = (c.updates || []).map((u) => u.kind === "status"
@@ -95,7 +101,7 @@ ${jobs.length ? `<label class="f"><span class="l">Which job is it about?</span><
       return `${bar()}<div class="row between"><span class="muted" style="font-size:13px">${ref(c.id)} · ${when(c.created_at)}</span>${pillOf(c.status)}</div>
 <h2 style="margin-top:4px">${esc(c.subject)}</h2>
 <div class="row" style="gap:6px;align-items:center">${steps.map(([t, done], i) => `${i ? `<span style="flex:1;height:2px;background:${done ? "var(--green)" : "var(--line)"}"></span>` : ""}<span class="row" style="gap:6px;align-items:center;font-size:13px;font-weight:${done ? 700 : 400};color:${done ? "var(--green)" : "var(--muted)"}"><span style="width:10px;height:10px;border-radius:5px;background:${done ? "var(--green)" : "var(--line)"}"></span>${t}</span>`).join("")}</div>
-<div class="card col" style="gap:6px"><span class="muted" style="font-size:13px">${esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}${c.against_name ? " · about " + esc(c.against_name) : ""}</span><span style="font-size:15px;white-space:pre-wrap">${esc(c.details || "")}</span></div>
+<div class="card col" style="gap:6px"><span class="muted" style="font-size:13px">${c.opened_by_kodu ? "Kodu opened this case" : esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}${c.against_name && !c.opened_by_kodu ? " · about " + esc(c.against_name) : ""}</span><span style="font-size:15px;white-space:pre-wrap">${esc(c.details || "")}</span></div>
 ${c.resolution ? `<div class="card col" style="gap:6px;background:var(--mint);border:none"><b>Kodu's answer</b><span style="font-size:15px;white-space:pre-wrap">${esc(c.resolution)}</span></div>` : ""}
 <div class="col" style="gap:8px">${convo || `<p class="muted center" style="font-size:14px">${c.status === "open" ? "We have your complaint. A person will look at it, usually within one working day." : ""}</p>`}</div>
 ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0"><div class="in" style="flex:1;border-radius:22px;height:44px"><input name="cmsg" placeholder="Add information for Kodu" autocomplete="off"></div><button class="ib" type="submit" style="background:var(--green);border:none" aria-label="Send">${ico("send", "#fff", 20)}</button></form>`
@@ -122,21 +128,30 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     const m = meNow();
     return m && m.suspended_at ? `<div class="card col" style="gap:4px;background:#F6D9CE;border:none"><b>Your account is suspended</b><span style="font-size:14px">${esc(m.suspended_reason || "Kodu suspended this account while a complaint is checked.")} You can still read your bookings and contact support, but not send requests or messages.</span></div>` : "";
   };
-  before("ehome", suspendedNote);
-  before("phome", suspendedNote);
+  const kodoNote = () => {
+    const c = (S.complaints || []).find(unread);
+    return c ? `<button class="card row" data-complaint="${c.id}" style="gap:12px;align-items:center;background:#F6D9CE;border:none;text-align:left;cursor:pointer;width:100%;font:inherit"><span class="eic" style="width:40px;height:40px;border-radius:12px;flex-shrink:0;background:#fff">${ico("shield", "#16201D", 20)}</span><span style="flex:1"><b style="display:block;font-size:15px">Kodu wrote to you</b><span class="muted" style="font-size:13px">${esc(c.job_title || c.subject)} · tap to read and reply</span></span></button>` : "";
+  };
+  before("ehome", () => suspendedNote() + kodoNote());
+  before("phome", () => suspendedNote() + kodoNote());
   after("job", () => {
     const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
     const c = j && (S.complaints || []).find((x) => String(x.id) === String(j.complaintId) || (j.dbId && x.job_id === j.dbId && ["open", "in_review"].includes(x.status)));
     return c ? `<button class="btn s" data-complaint="${c.id}" style="margin-top:4px">Follow complaint ${ref(c.id)}</button>`
       : `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`;
   });
-  after("preq", () => `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`);
+  after("preq", () => {
+    const j = (S.pjobs || []).find((x) => x.id === S.preqId);
+    const c = j && j.dbJob && (S.complaints || []).find((x) => x.job_id === j.dbJob && ["open", "in_review"].includes(x.status));
+    return c ? `<button class="btn s" data-complaint="${c.id}" style="margin-top:4px">${c.opened_by_kodu ? "Message from Kodu" : "Follow complaint"} ${ref(c.id)}</button>`
+      : `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`;
+  });
 
   // ---------- data ----------
   async function load() {
     if (!live()) return;
     const { data, error } = await sb.from("complaints")
-      .select("id, created_at, updated_at, status, priority, category, subject, details, resolution, job_id, against_user_id, jobs(title), complaint_updates(id, from_admin, kind, body, created_at)")
+      .select("id, created_at, updated_at, status, priority, category, subject, details, resolution, job_id, against_user_id, opened_by_kodu, jobs(title), complaint_updates(id, from_admin, kind, body, created_at)")
       .order("created_at", { ascending: false });
     if (error) return fail("load your complaints", error);
     const before = JSON.stringify((S.complaints || []).map((c) => [c.id, c.status, (c.updates || []).length]));
@@ -146,7 +161,7 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     }));
     const after = JSON.stringify(S.complaints.map((c) => [c.id, c.status, c.updates.length]));
     save();
-    if (before !== after && ["complaints", "complaint"].includes(route)) redraw();
+    if (before !== after && ["complaints", "complaint", "ehome", "phome", "job", "preq"].includes(route)) redraw();
   }
 
   let channel = null, channelFor = null;
@@ -157,8 +172,8 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     channelFor = m.id;
     channel = sb.channel("complaints-" + m.id + "-" + Math.random().toString(36).slice(2, 7))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "complaint_updates" }, (p) => {
-        if (p.new && p.new.from_admin) toast("Kodu replied to " + ref(p.new.complaint_id));
-        load();
+        if (p.new && p.new.from_admin && p.new.kind === "message") toast((S.complaints || []).some((c) => c.id === p.new.complaint_id) ? "Kodu replied to " + ref(p.new.complaint_id) : "Kodu sent you a message");
+        load().then(() => { if (["ehome", "phome", "job", "preq"].includes(route)) redraw(); });
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "complaints" }, () => load())
       .subscribe();
@@ -292,7 +307,7 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     const m = meNow();
     if (!m) return;
     listen();
-    if (["complaints", "complaint", "me", "pme"].includes(route) && !document.hidden) load();
+    if (["complaints", "complaint", "me", "pme", "ehome", "phome", "job", "preq"].includes(route) && !document.hidden) load();
   }, 15000);
   setTimeout(() => { if (meNow()) { listen(); load(); } }, 2500);
 })();
