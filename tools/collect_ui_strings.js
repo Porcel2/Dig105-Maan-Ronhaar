@@ -47,7 +47,17 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
       .forEach((t) => { if (t && !out.has(t)) out.set(t, 'words'); });
     return { strings: [...out.entries()], errs, routes: routes.length };
   });
-  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*|\b(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)\b/g; const LANG_WORD = /^(?:Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese)$/; const keys = []; const seen = new Set();
+  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g; const keys = []; const seen = new Set();
+  // A sentence that names a language ("Speak Spanish near you") is listed once for every language
+  const LANGS = 'Spanish|English|Estonian|Russian|Ukrainian|German|Finnish|Portuguese|French|Italian|Latvian|Polish|Swedish|Arabic|Turkish|Chinese'.split('|'); const LANG_RE = new RegExp('\\b(' + LANGS.join('|') + ')\\b', 'g');
+  for (const [raw, where] of [...res.strings]) {
+    const t = raw.replace(/\s+/g, ' ').trim();
+    if (!LANG_RE.test(t) || LANGS.includes(t)) continue;
+    LANG_RE.lastIndex = 0;
+    const names = t.match(LANG_RE) || [];
+    if (names.length !== 1 || t.length > 160) continue; // two languages in one sentence: only the pairs seen
+    for (const a of LANGS) res.strings.push([t.replace(LANG_RE, a), where + ':langs']);
+  }
   // Pop up messages (toasts) only appear after an action: take their fixed text from the code
   for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
     if (!/\.(js|html)$/.test(f) || f === 'uistrings.js') continue;
@@ -55,7 +65,7 @@ const ROOT = path.resolve(__dirname, '..', 'prototype');
     for (const m of code.matchAll(/toast\(\s*(["'`])((?:(?!\1)[^\\$]|\\.)*?)\1/g)) res.strings.push([m[2].replace(/\\(.)/g, '$1'), 'toast:' + f]);
   }
   for (const [raw] of res.strings) {
-    const flat = raw.replace(/\s+/g, ' ').trim(); const k = LANG_WORD.test(flat) ? flat : flat.replace(NUM, '#');
+    const k = raw.replace(/\s+/g, ' ').trim().replace(NUM, '#');
     if (!/[A-Za-z]{2}/.test(k) || /^([A-Z]{2}|[A-C][12]|kodu)$/.test(k) || k.length > 1500 || seen.has(k)) continue;
     seen.add(k); keys.push(k);
   }
