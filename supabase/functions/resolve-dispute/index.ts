@@ -55,5 +55,6 @@ Deno.serve(async (req) => {
   const summary = decision === "refund" ? `€${refunded.toFixed(2)} refunded to the customer.` : decision === "release" ? `€${paid.toFixed(2)} released to the provider.` : `€${paid.toFixed(2)} to the provider and €${refunded.toFixed(2)} back to the customer.`;
   await notify(mail(job.expat_id), `Kodu decision: ${job.title}`, summary);
   await notify(mail(job.provider_id), `Kodu decision: ${job.title}`, summary);
+  await db.from("admin_actions").insert({ admin_id: me.id, action: "settle", target: `job ${job_id}`, detail: summary });
   return json({ decision, paid: round2(paid), refunded: round2(refunded) });
 });

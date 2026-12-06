@@ -7,41 +7,85 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#16201D; --green:#0E5A4C; --mint:#BFE3D6; --terra:#D9643A; --ivory:#F6F2EA; --line:#D8D2C6; --muted:#56605C; }
+  :root { --ink:#16201D; --green:#0E5A4C; --mint:#BFE3D6; --terra:#D9643A; --terra-ink:#B34A26; --ivory:#F6F2EA; --line:#D8D2C6; --muted:#56605C; --sand:#F2E3C4; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--ivory); color: var(--ink); font: 15px/1.45 "DM Sans", system-ui, sans-serif; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: #fff; }
-  h1 { font: 700 20px Sora, sans-serif; margin: 0; } h2 { font: 700 18px Sora, sans-serif; margin: 0 0 12px; }
-  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 0; z-index: 5; }
+  h1 { font: 700 20px Sora, sans-serif; margin: 0; } h2 { font: 700 18px Sora, sans-serif; margin: 0 0 12px; } h3 { font: 700 15px Sora, sans-serif; margin: 0 0 8px; }
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 57px; z-index: 4; }
+  nav.tabs button { background: none; border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  nav.tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--terra); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 20px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .stat b { display: block; font: 700 24px Sora, sans-serif; } .stat span { color: var(--muted); font-size: 13px; }
+  .stat.alert b { color: var(--terra-ink); }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #FBF9F4; }
   button { font: 700 14px "DM Sans", sans-serif; border: 0; border-radius: 20px; padding: 8px 14px; cursor: pointer; }
-  .ok { background: var(--green); color: #fff; } .no { background: #fff; color: var(--ink); border: 1px solid var(--ink); } .link { background: none; color: var(--green); padding: 0; }
-  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--mint); color: var(--green); }
-  .pill.held { background: #F2E3C4; color: #6B4E12; } .pill.pending { background: #F6D9CE; color: #8A3412; }
-  form { display: grid; gap: 12px; max-width: 360px; margin: 64px auto; }
-  input { font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
-  .muted { color: var(--muted); } .err { color: var(--terra); } .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  @media (max-width: 640px) { .hide-sm { display: none; } }
+  button:disabled { opacity: .5; cursor: default; }
+  .ok { background: var(--green); color: #fff; } .no { background: #fff; color: var(--ink); border: 1px solid var(--ink); } .warn { background: #fff; color: var(--terra-ink); border: 1px solid var(--terra-ink); }
+  .link { background: none; color: var(--green); padding: 0; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--mint); color: var(--green); white-space: nowrap; }
+  .pill.held, .pill.open { background: var(--sand); color: #6B4E12; } .pill.pending, .pill.high, .pill.suspended { background: #F6D9CE; color: #8A3412; }
+  .pill.gray, .pill.rejected { background: #E3DDD0; color: var(--ink); } .pill.resolved, .pill.released { background: var(--green); color: #fff; }
+  form.login { display: grid; gap: 12px; max-width: 360px; margin: 64px auto; }
+  input, textarea, select { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  textarea { width: 100%; min-height: 70px; resize: vertical; }
+  .muted { color: var(--muted); } .err { color: var(--terra-ink); } .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .between { justify-content: space-between; }
+  .detail { background: #FBF9F4; border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+  .msg { padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); max-width: 85%; }
+  .msg.kodu { background: var(--mint); border: none; margin-left: auto; }
+  .sys { font-size: 12px; color: var(--muted); text-align: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 10; }
+  @media (max-width: 760px) { .hide-sm { display: none; } .grid2 { grid-template-columns: 1fr; } nav.tabs { top: 0; position: static; } }
 </style>
 </head>
 <body>
-<header><h1>Kodu admin</h1><span id="who" class="muted"></span></header>
+<header><h1>Kodu admin</h1><span class="row"><button class="no" id="refresh" style="display:none">Refresh</button><span id="who" class="muted"></span></span></header>
+<nav class="tabs" id="tabs" style="display:none"></nav>
 <div id="app"></div>
 <script src="vendor/supabase-js-2.49.4.js"></script>
 <script src="src/config.js"></script>
 <script>
+/* Kodu admin page
+ *   Overview      key numbers and what needs attention now
+ *   Complaints    every complaint: read it, reply, mark in review, resolve or close with an
+ *                 answer, set priority, keep an internal note, suspend the person it is about
+ *   Problems      jobs with a reported problem: pay the provider, split or refund
+ *   Support       the support chat with every user
+ *   Providers     new providers waiting for the ID and licence check
+ *   People        search every account, see activity and complaints, suspend or restore
+ *   Jobs          latest jobs, filtered by status
+ *   Payments      every payment with its escrow status and Stripe references
+ *   Activity      the log of admin decisions: who did what and when
+ * Everything is read and changed under the database's security rules; only admin accounts get in.
+ */
 const cfg = window.KODU_CONFIG;
 const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 const app = document.getElementById("app");
 const eur = (n) => "€" + Number(n || 0).toFixed(2);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const day = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const CAT = { quality: "Poor quality work", no_show: "No show or late", price: "Charged more than agreed", payment: "Payment or refund", behaviour: "Rude or unprofessional", safety: "Safety concern", outside_payment: "Asked to pay outside Kodu", fake_profile: "Fake profile or scam", app: "Problem with the app", other: "Something else" };
+const STATUS = { open: "Open", in_review: "In review", resolved: "Resolved", rejected: "Closed" };
+
+const TABS = [["overview", "Overview"], ["complaints", "Complaints"], ["problems", "Problems"], ["support", "Support"], ["providers", "Providers"], ["people", "People"], ["jobs", "Jobs"], ["payments", "Payments"], ["activity", "Activity"]];
+let tab = (location.hash || "#overview").slice(1);
+if (!TABS.some(([k]) => k === tab)) tab = "overview";
+let me = null, data = {}, ui = { cFilter: "active", open: null, peopleQ: "", jobsFilter: "" };
+
+function toast(msg, bad) { const d = document.createElement("div"); d.className = "toast"; if (bad) d.style.background = "var(--terra-ink)"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
 
 function loginView(msg) {
-  app.innerHTML = `<form id="f"><h2>Admin log in</h2><p class="muted">Only accounts with the admin role can use this page.</p>
+  document.getElementById("tabs").style.display = "none";
+  app.innerHTML = `<form class="login" id="f"><h2>Admin log in</h2><p class="muted">Only accounts with the admin role can use this page.</p>
     <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
     <button class="ok" type="submit">Log in</button><p class="err">${esc(msg || "")}</p></form>`;
   document.getElementById("f").onsubmit = async (e) => {
@@ -56,121 +100,292 @@ function loginView(msg) {
 async function start() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return loginView();
-  const { data: me } = await sb.rpc("my_profile");
-  const profile = me && me[0];
-  if (!profile || profile.role !== "admin") {
+  const { data: rows } = await sb.rpc("my_profile");
+  me = rows && rows[0];
+  if (!me || me.role !== "admin") {
     await sb.auth.signOut();
     return loginView("This account is not an admin. Ask the project owner to give it the admin role.");
   }
-  document.getElementById("who").innerHTML = esc(profile.full_name) + ` · <button class="link" id="out">Log out</button>`;
+  document.getElementById("who").innerHTML = esc(me.full_name) + ` · <button class="link" id="out">Log out</button>`;
   document.getElementById("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
-  render();
+  const r = document.getElementById("refresh"); r.style.display = ""; r.onclick = () => load(true);
+  // Live: new complaints, complaint messages and support messages refresh the page by themselves
+  sb.channel("admin-live").on("postgres_changes", { event: "*", schema: "public", table: "complaints" }, () => load())
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "complaint_updates" }, () => load())
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages" }, () => load())
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "jobs" }, () => load()).subscribe();
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  load(true);
 }
 
-async function render() {
-  app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
-  const [pending, jobs, pays, provCount, support, disputes] = await Promise.all([
-    sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!provider_profiles_user_id_fkey!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
-    sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(20),
-    sb.from("payments").select("amount, kodu_fee, status"),
-    sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
-    sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
-    sb.from("jobs").select("id, title, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, created_at)").eq("status", "disputed").order("created_at", { ascending: false }),
-  ]);
-  const p = pays.data || [];
+let loading = null;
+async function load(show) {
+  if (loading) return loading;
+  if (show) app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
+  loading = (async () => {
+    const [pending, jobs, pays, provCount, support, disputes, complaints, updates, actions, people] = await Promise.all([
+      sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!provider_profiles_user_id_fkey!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
+      sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(100),
+      sb.from("payments").select("id, job_id, amount, kodu_fee, method, status, stripe_payment_intent, stripe_transfer, paid_at, released_at, jobs(title)").order("id", { ascending: false }).limit(200),
+      sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
+      sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
+      sb.from("jobs").select("id, title, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, sent_at)").eq("status", "disputed").order("created_at", { ascending: false }),
+      sb.rpc("admin_complaints"),
+      sb.from("complaint_updates").select("id, complaint_id, from_admin, kind, body, created_at").order("created_at", { ascending: true }).limit(2000),
+      sb.from("admin_actions").select("id, action, target, detail, created_at, users(full_name)").order("created_at", { ascending: false }).limit(150),
+      sb.rpc("admin_users", { search: ui.peopleQ, lim: 100 }),
+    ]);
+    const firstError = [pending, jobs, pays, support, disputes, complaints, updates, actions, people].find((r) => r.error);
+    if (firstError) toast(firstError.error.message, true);
+    const byComplaint = {};
+    (updates.data || []).forEach((u) => (byComplaint[u.complaint_id] = byComplaint[u.complaint_id] || []).push(u));
+    data = { pending: pending.data || [], jobs: jobs.data || [], pays: pays.data || [], provCount: provCount.count, support: support.data || [],
+             disputes: disputes.data || [], complaints: (complaints.data || []).map((c) => ({ ...c, updates: byComplaint[c.id] || [] })),
+             actions: actions.data || [], people: people.data || [] };
+    draw();
+  })().finally(() => { loading = null; });
+  return loading;
+}
+
+// ---------- drawing ----------
+function counts() {
+  const active = data.complaints.filter((c) => ["open", "in_review"].includes(c.status));
+  const supportWaiting = new Set(); const last = {};
+  data.support.forEach((m) => (last[m.user_id] = m));
+  Object.values(last).forEach((m) => { if (!m.from_admin) supportWaiting.add(m.user_id); });
+  return {
+    complaints: active.length, high: active.filter((c) => c.priority === "high").length, waiting: active.filter((c) => c.waiting_for_kodu).length,
+    problems: data.disputes.length, support: supportWaiting.size, providers: data.pending.filter((x) => x.verification_status === "pending").length,
+  };
+}
+
+function draw() {
+  const n = counts();
+  const badge = { complaints: n.waiting, problems: n.problems, support: n.support, providers: n.providers };
+  const tabs = document.getElementById("tabs");
+  tabs.style.display = "";
+  tabs.innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${t}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
+  tabs.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; location.hash = tab; ui.open = null; draw(); window.scrollTo(0, 0); });
+  const view = { overview, complaints: complaintsView, problems, support, providers, people: peopleView, jobs: jobsView, payments: paymentsView, activity }[tab];
+  // keep anything being typed in an open reply box
+  const typed = {}; app.querySelectorAll("textarea[name], input[name]").forEach((el) => { if (el.value) typed[el.name + (el.dataset.key || "")] = el.value; });
+  const a = document.activeElement, focus = a && a.name && app.contains(a) ? { k: a.name + (a.dataset.key || ""), s: a.selectionStart, e: a.selectionEnd } : null;
+  app.innerHTML = `<main>${view()}</main>`;
+  app.querySelectorAll("textarea[name], input[name]").forEach((el) => {
+    const k = el.name + (el.dataset.key || ""), v = typed[k];
+    if (v && el.value !== v && (el.name !== "note" || !el.defaultValue)) el.value = v;
+    if (focus && focus.k === k) { el.focus(); try { el.setSelectionRange(focus.s, focus.e); } catch (x) {} }
+  });
+  wire();
+}
+
+function overview() {
+  const n = counts();
+  const p = data.pays;
   const sum = (st, f) => p.filter((x) => x.status === st).reduce((a, x) => a + Number(x[f]), 0);
-  app.innerHTML = `<main>
-    <div class="stats">
-      <div class="card stat"><b>${provCount.count ?? "–"}</b><span>Verified providers</span></div>
-      <div class="card stat"><b>${(pending.data || []).filter((x) => x.verification_status === "pending").length}</b><span>Waiting for approval</span></div>
-      <div class="card stat"><b>${eur(sum("held", "amount"))}</b><span>Held in escrow now</span></div>
-      <div class="card stat"><b>${eur(sum("released", "kodu_fee"))}</b><span>Kodu fees earned</span></div>
-    </div>
-    <section class="card"><h2>Problems to settle</h2>${disputeTable(disputes.data || [])}</section>
-    <section class="card"><h2>Support inbox</h2>${supportInbox(support.data || [])}</section>
-    <section class="card"><h2>Providers to check</h2>${providersTable(pending.data || [])}</section>
-    <section class="card"><h2>Latest jobs</h2>${jobsTable(jobs.data || [])}</section>
-  </main>`;
+  const week = data.jobs.filter((j) => Date.now() - new Date(j.created_at) < 7 * 86400000).length;
+  const suspended = data.people.filter((u) => u.suspended_at).length;
+  const attention = [
+    n.high ? [`${n.high} high priority complaint${n.high > 1 ? "s" : ""} (safety, behaviour or payment outside Kodu)`, "complaints"] : null,
+    n.waiting ? [`${n.waiting} complaint${n.waiting > 1 ? "s" : ""} waiting for a reply from Kodu`, "complaints"] : null,
+    n.problems ? [`${n.problems} job${n.problems > 1 ? "s" : ""} with a reported problem and money on hold`, "problems"] : null,
+    n.support ? [`${n.support} support chat${n.support > 1 ? "s" : ""} waiting for an answer`, "support"] : null,
+    n.providers ? [`${n.providers} provider${n.providers > 1 ? "s" : ""} waiting for the ID check`, "providers"] : null,
+  ].filter(Boolean);
+  return `<div class="stats">
+    ${stat(data.provCount ?? "–", "Verified providers")}${stat(n.providers, "Waiting for approval", n.providers)}
+    ${stat(n.complaints, "Open complaints", n.high)}${stat(n.problems, "Problems to settle", n.problems)}
+    ${stat(eur(sum("held", "amount")), "Held in escrow now")}${stat(eur(sum("released", "kodu_fee")), "Kodu fees earned")}
+    ${stat(week, "Jobs in the last 7 days")}${stat(suspended, "Suspended accounts")}
+  </div>
+  <section class="card"><h2>Needs attention</h2>${attention.length ? attention.map(([t, k]) => `<div class="row between" style="padding:10px 0;border-top:1px solid var(--line)"><span>${t}</span><button class="no" data-go="${k}">Open</button></div>`).join("") : `<p class="muted">Nothing waiting. Well done.</p>`}</section>
+  <section class="card"><h2>Latest admin activity</h2>${activityRows(data.actions.slice(0, 6))}</section>`;
+}
+const stat = (v, l, alert) => `<div class="card stat ${alert ? "alert" : ""}"><b>${v}</b><span>${l}</span></div>`;
+
+function complaintsView() {
+  const f = ui.cFilter;
+  const list = data.complaints.filter((c) => f === "all" || (f === "active" ? ["open", "in_review"].includes(c.status) : f === "closed" ? ["resolved", "rejected"].includes(c.status) : c.priority === "high" && ["open", "in_review"].includes(c.status)));
+  const filters = [["active", "Open and in review"], ["high", "High priority"], ["closed", "Closed"], ["all", "All"]];
+  return `<section class="card"><div class="row between"><h2>Complaints</h2><div class="row">${filters.map(([k, t]) => `<button class="${k === f ? "ok" : "no"}" data-cfilter="${k}">${t}</button>`).join("")}</div></div>
+  ${list.length ? `<table><tr><th>Ref</th><th>Complaint</th><th class="hide-sm">From</th><th class="hide-sm">About</th><th>Status</th><th class="hide-sm">Updated</th></tr>
+  ${list.map((c) => `<tr class="click" data-open="${c.id}"><td><b>KOD-${c.id}</b>${c.priority === "high" ? `<br><span class="pill high">High</span>` : ""}</td>
+    <td><b>${esc(c.subject)}</b><br><span class="muted">${esc(CAT[c.category] || c.category)}${c.job_title ? " · " + esc(c.job_title) : ""}</span>${c.waiting_for_kodu && ["open", "in_review"].includes(c.status) ? `<br><span class="pill pending">Waiting for Kodu</span>` : ""}</td>
+    <td class="hide-sm">${esc(c.user_name)}<br><span class="muted">${esc(c.user_role)}</span></td>
+    <td class="hide-sm">${c.against_name ? esc(c.against_name) + `<br><span class="muted">${esc(c.against_role)}</span>${c.against_suspended ? ` <span class="pill suspended">Suspended</span>` : ""}` : `<span class="muted">—</span>`}</td>
+    <td><span class="pill ${c.status}">${STATUS[c.status]}</span></td><td class="hide-sm muted">${ago(c.updated_at)}</td></tr>
+    ${ui.open === c.id ? `<tr><td colspan="6">${complaintDetail(c)}</td></tr>` : ""}`).join("")}</table>`
+  : `<p class="muted">No complaints here. People make complaints from Profile, from a job, or with Report on a profile or chat.</p>`}</section>`;
+}
+
+function complaintDetail(c) {
+  const open = ["open", "in_review"].includes(c.status);
+  return `<div class="detail">
+    <div class="grid2"><div><h3>What happened</h3><p style="margin:0;white-space:pre-wrap">${esc(c.details) || '<span class="muted">No details</span>'}</p>
+      <p class="muted" style="font-size:13px">Filed ${when(c.created_at)} by ${esc(c.user_name)} (${esc(c.user_email || "")})${c.job_id ? ` · job #${c.job_id}` : ""}</p></div>
+    <div><h3>Internal note</h3><textarea name="note" data-key="${c.id}" placeholder="Only admins see this">${esc(c.admin_note || "")}</textarea>
+      <div class="row" style="margin-top:6px"><button class="no" data-note="${c.id}">Save note</button><button class="no" data-priority="${c.id}:${c.priority === "high" ? "normal" : "high"}">${c.priority === "high" ? "Set normal priority" : "Set high priority"}</button>
+      ${c.against_user_id ? `<button class="warn" data-suspend="${c.against_user_id}:${c.against_suspended ? "0" : "1"}">${c.against_suspended ? "Restore " : "Suspend "}${esc((c.against_name || "account").split(" ")[0])}</button>` : ""}</div></div></div>
+    <div><h3>Conversation</h3><div style="display:grid;gap:6px">${c.updates.length ? c.updates.map((u) => u.kind === "status" ? `<div class="sys">${esc(u.body)} · ${when(u.created_at)}</div>` : `<div class="msg ${u.from_admin ? "kodu" : ""}">${u.from_admin ? "<b>Kodu:</b> " : ""}${esc(u.body)} <span class="muted" style="font-size:12px">${when(u.created_at)}</span></div>`).join("") : `<span class="muted">No messages yet.</span>`}</div></div>
+    ${c.resolution ? `<div><h3>Answer sent</h3><p style="margin:0">${esc(c.resolution)}</p></div>` : ""}
+    ${open ? `<div><h3>Reply to ${esc(c.user_name.split(" ")[0])}</h3><textarea name="reply" data-key="${c.id}" placeholder="They see this in the app. To resolve or close, write what Kodu decided and why."></textarea>
+      <div class="row" style="margin-top:6px"><button class="no" data-cact="${c.id}:reply">Send reply</button>${c.status === "open" ? `<button class="no" data-cact="${c.id}:in_review">Send and mark in review</button>` : ""}
+      <button class="ok" data-cact="${c.id}:resolved">Resolve with this answer</button><button class="warn" data-cact="${c.id}:rejected">Close without action</button></div></div>`
+    : `<div class="row"><button class="no" data-cact="${c.id}:open">Reopen</button></div>`}
+  </div>`;
+}
+
+function problems() {
+  const rows = data.disputes;
+  if (!rows.length) return `<section class="card"><h2>Problems to settle</h2><p class="muted">No open problems. When a customer reports a problem on a job, the money stays held and the job appears here.</p></section>`;
+  return `<section class="card"><h2>Problems to settle</h2><table><tr><th>Job</th><th>People</th><th>Held</th><th>Latest message</th><th></th></tr>` + rows.map((j) => {
+    const held = (j.payments || []).filter((p) => p.status === "held").reduce((a, p) => a + Number(p.amount), 0);
+    const last = (j.messages || []).sort((a, b) => new Date(b.sent_at) - new Date(a.sent_at))[0];
+    return `<tr><td>${esc(j.title)}<br><span class="muted">#${j.id} · ${esc(j.district || "")}</span></td>
+      <td>${esc(j.expat && j.expat.full_name)}<br><span class="muted">${esc(j.provider ? j.provider.business_name : "")}</span></td>
+      <td><b>${eur(held)}</b></td><td class="muted">${esc(last ? last.original_text : "")}</td>
+      <td><div class="row"><button class="ok" data-settle="${j.id}:release">Pay provider</button><button class="no" data-settle="${j.id}:split:0.5">Split 50/50</button><button class="no" data-settle="${j.id}:refund">Refund customer</button></div></td></tr>`;
+  }).join("") + `</table></section>`;
+}
+
+function support() {
+  const rows = data.support;
+  if (!rows.length) return `<section class="card"><h2>Support inbox</h2><p class="muted">No messages yet. Support chats and deletion requests from the app appear here.</p></section>`;
+  const threads = new Map();
+  rows.forEach((m) => { if (!threads.has(m.user_id)) threads.set(m.user_id, []); threads.get(m.user_id).push(m); });
+  const label = { report: "Report", deletion: "Deletion request" };
+  return `<section class="card"><h2>Support inbox</h2>` + [...threads.entries()].sort((a, b) => (!b[1].at(-1).from_admin) - (!a[1].at(-1).from_admin) || new Date(b[1].at(-1).created_at) - new Date(a[1].at(-1).created_at)).map(([uid, msgs]) => {
+    const u = msgs[0].users || {};
+    const waiting = !msgs.at(-1).from_admin;
+    return `<div style="border-top:1px solid var(--line);padding:14px 0">
+      <div class="row between"><b>${esc(u.full_name || "User " + uid)} <span class="muted">· ${esc(u.role || "")}</span></b>${waiting ? '<span class="pill pending">Needs reply</span>' : '<span class="pill">Answered</span>'}</div>
+      ${msgs.map((m) => `<p style="margin:8px 0 0;${m.from_admin ? "padding-left:24px;color:var(--green)" : ""}">${m.kind !== "support" ? `<span class="pill held">${label[m.kind] || m.kind}${m.about ? ": " + esc(m.about) : ""}</span> ` : ""}${m.from_admin ? "<b>Kodu:</b> " : ""}${esc(m.body)} <span class="muted" style="font-size:12px">${when(m.created_at)}</span></p>`).join("")}
+      <form data-reply="${uid}" class="row" style="margin-top:10px"><input name="sreply" data-key="${uid}" placeholder="Reply as Kodu support" style="flex:1"><button class="ok" type="submit">Send</button></form>
+    </div>`;
+  }).join("") + `</section>`;
+}
+
+function providers() {
+  const rows = data.pending;
+  if (!rows.length) return `<section class="card"><h2>Providers to check</h2><p class="muted">No providers waiting. New providers appear here after they register in the app.</p></section>`;
+  return `<section class="card"><h2>Providers to check</h2><table><tr><th>Provider</th><th class="hide-sm">Area</th><th>Menu</th><th>Documents</th><th>Status</th><th></th></tr>` + rows.map((r) => `
+    <tr><td><b>${esc(r.business_name)}</b><br><span class="muted">${esc(r.users.full_name)}${r.hourly_rate ? " · " + eur(r.hourly_rate) + "/h" : ""} · joined ${day(r.users.created_at)}</span></td>
+    <td class="hide-sm">${esc([r.users.district, r.users.city].filter(Boolean).join(", "))}</td>
+    <td>${(r.services || []).length} items</td>
+    <td>${(r.verification_documents || []).map((d) => d.file_path ? `<button class="link" data-doc="${esc(d.file_path)}">${esc(d.doc_type)}</button>` : esc(d.doc_type)).join("<br>") || '<span class="muted">none uploaded</span>'}</td>
+    <td><span class="pill pending">${esc(r.verification_status)}</span></td>
+    <td><div class="row"><button class="ok" data-verify="${r.user_id}" data-ok="1">Approve</button><button class="no" data-verify="${r.user_id}" data-ok="0">Reject</button></div></td></tr>`).join("") + `</table></section>`;
+}
+
+function peopleView() {
+  return `<section class="card"><div class="row between"><h2>People</h2><form id="psearch" class="row"><input name="q" value="${esc(ui.peopleQ)}" placeholder="Name, email or id" style="min-width:240px"><button class="no" type="submit">Search</button></form></div>
+  <table><tr><th>Person</th><th>Role</th><th class="hide-sm">Joined</th><th class="hide-sm">Jobs</th><th>Complaints</th><th>Status</th><th></th></tr>
+  ${data.people.map((u) => `<tr><td><b>${esc(u.full_name)}</b><br><span class="muted">${esc(u.email || "")} · #${u.id}</span></td>
+    <td>${esc(u.role)}${u.verification_status ? `<br><span class="muted">${esc(u.verification_status)}${u.avg_rating ? " · " + Number(u.avg_rating).toFixed(1) + " ★" : ""}</span>` : ""}</td>
+    <td class="hide-sm">${day(u.created_at)}</td><td class="hide-sm">${u.jobs}</td>
+    <td>${u.complaints_against ? `<span class="pill pending">${u.complaints_against} about them</span>` : ""} ${u.complaints_filed ? `<span class="muted">${u.complaints_filed} filed</span>` : ""}${!u.complaints_against && !u.complaints_filed ? '<span class="muted">—</span>' : ""}</td>
+    <td>${u.suspended_at ? `<span class="pill suspended">Suspended</span><br><span class="muted" style="font-size:12px">${esc(u.suspended_reason || "")}</span>` : `<span class="pill">Active</span>`}</td>
+    <td>${u.role === "admin" ? "" : `<button class="${u.suspended_at ? "no" : "warn"}" data-suspend="${u.id}:${u.suspended_at ? "0" : "1"}">${u.suspended_at ? "Restore" : "Suspend"}</button>`}</td></tr>`).join("")}</table>
+  <p class="muted" style="font-size:13px">A suspended provider disappears from search. A suspended account cannot send new requests or chat messages; everything already booked stays visible.</p></section>`;
+}
+
+function jobsView() {
+  const st = ui.jobsFilter;
+  const statuses = ["", "requested", "quoted", "booked", "in_progress", "done", "disputed", "cancelled"];
+  const rows = data.jobs.filter((j) => !st || j.status === st);
+  return `<section class="card"><div class="row between"><h2>Jobs</h2><select id="jfilter">${statuses.map((s) => `<option value="${s}" ${s === st ? "selected" : ""}>${s ? s.replace("_", " ") : "All statuses"}</option>`).join("")}</select></div>
+  ${rows.length ? `<table><tr><th>Job</th><th>Expat</th><th class="hide-sm">Provider</th><th>Status</th></tr>` + rows.map((j) => `
+    <tr><td>${esc(j.title)}<br><span class="muted">#${j.id} · ${day(j.created_at)} · ${esc(j.district || "")}</span></td>
+    <td>${esc(j.expat && j.expat.full_name)}</td><td class="hide-sm">${esc(j.provider ? j.provider.business_name : "open request")}</td>
+    <td><span class="pill ${j.status === "booked" ? "held" : j.status === "disputed" ? "pending" : ""}">${esc(j.status.replace("_", " "))}</span></td></tr>`).join("") + `</table>` : `<p class="muted">No jobs with this status.</p>`}</section>`;
+}
+
+function paymentsView() {
+  const p = data.pays;
+  const tot = (st) => p.filter((x) => x.status === st).reduce((a, x) => a + Number(x.amount), 0);
+  return `<section class="card"><h2>Payments</h2><div class="row" style="margin-bottom:12px">
+    <span class="pill held">Held ${eur(tot("held"))}</span><span class="pill released">Released ${eur(tot("released"))}</span><span class="pill gray">Refunded ${eur(tot("refunded"))}</span><span class="pill pending">Pending ${eur(tot("pending"))}</span></div>
+  ${p.length ? `<table><tr><th>Job</th><th>Amount</th><th class="hide-sm">Kodu fee</th><th>Status</th><th class="hide-sm">Stripe</th><th class="hide-sm">Dates</th></tr>` + p.map((x) => `
+    <tr><td>${esc(x.jobs ? x.jobs.title : "")}<br><span class="muted">#${x.job_id} · payment ${x.id}</span></td><td><b>${eur(x.amount)}</b></td><td class="hide-sm">${eur(x.kodu_fee)}</td>
+    <td><span class="pill ${x.status}">${esc(x.status)}</span></td>
+    <td class="hide-sm muted" style="font-size:12px">${esc(x.method || "")}${x.stripe_payment_intent ? "<br>" + esc(x.stripe_payment_intent) : ""}${x.stripe_transfer ? "<br>" + esc(x.stripe_transfer) : ""}</td>
+    <td class="hide-sm muted" style="font-size:12px">${x.paid_at ? "paid " + day(x.paid_at) : ""}${x.released_at ? "<br>released " + day(x.released_at) : ""}</td></tr>`).join("") + `</table>` : `<p class="muted">No payments yet.</p>`}</section>`;
+}
+
+function activity() { return `<section class="card"><h2>Admin activity</h2>${activityRows(data.actions)}</section>`; }
+function activityRows(rows) {
+  if (!rows.length) return `<p class="muted">No admin decisions yet. Approvals, settlements, complaint decisions and suspensions are recorded here.</p>`;
+  const label = { verify: "Approved", reject: "Rejected", complaint: "Complaint", suspend: "Suspended", unsuspend: "Restored", settle: "Settled problem" };
+  return `<table><tr><th>When</th><th>Admin</th><th>Action</th><th>Detail</th></tr>` + rows.map((a) => `<tr><td class="muted">${when(a.created_at)}</td><td>${esc(a.users ? a.users.full_name : "")}</td><td><b>${esc(label[a.action] || a.action)}</b> ${esc(a.target)}</td><td class="muted">${esc(a.detail || "")}</td></tr>`).join("") + `</table>`;
+}
+
+// ---------- actions ----------
+async function rpc(name, args, okMsg) {
+  const { error } = await sb.rpc(name, args);
+  if (error) { toast(error.message, true); return false; }
+  if (okMsg) toast(okMsg);
+  await load();
+  return true;
+}
+
+function wire() {
+  app.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { tab = b.dataset.go; location.hash = tab; draw(); });
+  app.querySelectorAll("[data-cfilter]").forEach((b) => b.onclick = () => { ui.cFilter = b.dataset.cfilter; ui.open = null; draw(); });
+  app.querySelectorAll("[data-open]").forEach((r) => r.onclick = () => { const id = Number(r.dataset.open); ui.open = ui.open === id ? null : id; draw(); });
+  app.querySelectorAll("[data-cact]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    const [id, act] = b.dataset.cact.split(":");
+    const box = app.querySelector(`textarea[name=reply][data-key="${id}"]`);
+    const reply = box ? box.value.trim() : "";
+    if (act === "reply" && !reply) return toast("Write a reply first", true);
+    if (act === "rejected" && !reply && !confirm("Close without writing an answer? The person will only see that it was closed.")) return;
+    b.disabled = true;
+    const ok = await rpc("admin_update_complaint", { complaint: Number(id), new_status: act === "reply" ? null : act, reply: reply || (act === "rejected" ? "We looked into this and decided not to take further action." : null) },
+      { reply: "Reply sent", in_review: "Marked in review", resolved: "Complaint resolved", rejected: "Complaint closed", open: "Complaint reopened" }[act]);
+    if (ok && box) box.value = "";
+    b.disabled = false;
+  });
+  app.querySelectorAll("[data-note]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.note; const t = app.querySelector(`textarea[name=note][data-key="${id}"]`); rpc("admin_update_complaint", { complaint: Number(id), note: t ? t.value : "" }, "Note saved"); });
+  app.querySelectorAll("[data-priority]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const [id, pr] = b.dataset.priority.split(":"); rpc("admin_update_complaint", { complaint: Number(id), new_priority: pr }, "Priority changed"); });
+  app.querySelectorAll("[data-suspend]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    const [id, on] = b.dataset.suspend.split(":");
+    let reason = null;
+    if (on === "1") { reason = prompt("Why is this account suspended? The person sees this reason."); if (reason === null) return; reason = reason.trim() || "Suspended while Kodu checks a complaint."; }
+    else if (!confirm("Restore this account?")) return;
+    rpc("admin_set_suspended", { target_user: Number(id), suspend: on === "1", reason }, on === "1" ? "Account suspended" : "Account restored");
+  });
   app.querySelectorAll("[data-verify]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
-    const { error } = await sb.rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" });
-    if (error) { alertBox(error.message); b.disabled = false; return; }
-    render();
+    await rpc("set_provider_verification", { provider: Number(b.dataset.verify), approve: b.dataset.ok === "1" }, b.dataset.ok === "1" ? "Provider approved" : "Provider rejected");
   });
   app.querySelectorAll("[data-settle]").forEach((b) => b.onclick = async () => {
     const [job, decision, share] = b.dataset.settle.split(":");
     const label = { release: "pay the provider in full", refund: "refund the customer in full", split: "split the price 50/50" }[decision];
     if (!confirm("Settle this problem and " + label + "? This cannot be undone.")) return;
     app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = true);
-    const { data, error } = await sb.functions.invoke("resolve-dispute", { body: { job_id: Number(job), decision, provider_share: share ? Number(share) : undefined } });
-    if (error || (data && data.error)) { alertBox((data && data.error) || error.message); app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = false); return; }
-    render();
+    const { data: out, error } = await sb.functions.invoke("resolve-dispute", { body: { job_id: Number(job), decision, provider_share: share ? Number(share) : undefined } });
+    if (error || (out && out.error)) { toast((out && out.error) || error.message, true); app.querySelectorAll("[data-settle]").forEach((x) => x.disabled = false); return; }
+    toast("Problem settled"); load();
   });
   app.querySelectorAll("form[data-reply]").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
-    const body = f.reply.value.trim();
+    const body = f.sreply.value.trim();
     if (!body) return;
     f.querySelector("button").disabled = true;
     const { error } = await sb.from("support_messages").insert({ user_id: Number(f.dataset.reply), from_admin: true, kind: "support", body });
-    if (error) { alertBox(error.message); f.querySelector("button").disabled = false; return; }
-    render();
+    if (error) { toast(error.message, true); f.querySelector("button").disabled = false; return; }
+    f.sreply.value = ""; toast("Reply sent"); load();
   });
   app.querySelectorAll("[data-doc]").forEach((b) => b.onclick = async () => {
-    const { data, error } = await sb.storage.from("provider-docs").createSignedUrl(b.dataset.doc, 600);
-    if (error) return alertBox(error.message);
-    window.open(data.signedUrl, "_blank", "noopener");
+    const { data: d, error } = await sb.storage.from("provider-docs").createSignedUrl(b.dataset.doc, 600);
+    if (error) return toast(error.message, true);
+    window.open(d.signedUrl, "_blank", "noopener");
   });
-}
-
-function providersTable(rows) {
-  if (!rows.length) return `<p class="muted">No providers waiting. New providers appear here after they register in the app.</p>`;
-  return `<table><tr><th>Provider</th><th class="hide-sm">Area</th><th>Menu</th><th>Documents</th><th>Status</th><th></th></tr>` + rows.map((r) => `
-    <tr><td><b>${esc(r.business_name)}</b><br><span class="muted">${esc(r.users.full_name)}${r.hourly_rate ? " · " + eur(r.hourly_rate) + "/h" : ""}</span></td>
-    <td class="hide-sm">${esc([r.users.district, r.users.city].filter(Boolean).join(", "))}</td>
-    <td>${(r.services || []).length} items</td>
-    <td>${(r.verification_documents || []).map((d) => d.file_path ? `<button class="link" data-doc="${esc(d.file_path)}">${esc(d.doc_type)}</button>` : esc(d.doc_type)).join("<br>") || '<span class="muted">none uploaded</span>'}</td>
-    <td><span class="pill pending">${esc(r.verification_status)}</span></td>
-    <td><div class="row"><button class="ok" data-verify="${r.user_id}" data-ok="1">Approve</button><button class="no" data-verify="${r.user_id}" data-ok="0">Reject</button></div></td></tr>`).join("") + `</table>`;
-}
-
-function disputeTable(rows) {
-  if (!rows.length) return `<p class="muted">No open problems. When a customer reports a problem, the money stays held and the job appears here.</p>`;
-  return `<table><tr><th>Job</th><th>People</th><th>Held</th><th>Latest message</th><th></th></tr>` + rows.map((j) => {
-    const held = (j.payments || []).filter((p) => p.status === "held").reduce((a, p) => a + Number(p.amount), 0);
-    const last = (j.messages || []).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-    return `<tr><td>${esc(j.title)}<br><span class="muted">${esc(j.district || "")}</span></td>
-      <td>${esc(j.expat && j.expat.full_name)}<br><span class="muted">${esc(j.provider ? j.provider.business_name : "")}</span></td>
-      <td><b>${eur(held)}</b></td><td class="muted">${esc(last ? last.original_text : "")}</td>
-      <td><div class="row"><button class="ok" data-settle="${j.id}:release">Pay provider</button><button class="no" data-settle="${j.id}:split:0.5">Split 50/50</button><button class="no" data-settle="${j.id}:refund">Refund customer</button></div></td></tr>`;
-  }).join("") + `</table>`;
-}
-
-function supportInbox(rows) {
-  if (!rows.length) return `<p class="muted">No messages yet. Support chats, reports and deletion requests from the app appear here.</p>`;
-  const threads = new Map();
-  rows.forEach((m) => { if (!threads.has(m.user_id)) threads.set(m.user_id, []); threads.get(m.user_id).push(m); });
-  const label = { report: "Report", deletion: "Deletion request" };
-  return [...threads.entries()].sort((a, b) => new Date(b[1].at(-1).created_at) - new Date(a[1].at(-1).created_at)).map(([uid, msgs]) => {
-    const u = msgs[0].users || {};
-    const waiting = !msgs.at(-1).from_admin;
-    return `<div style="border-top:1px solid var(--line);padding:14px 0">
-      <div class="row" style="justify-content:space-between;align-items:center"><b>${esc(u.full_name || "User " + uid)} <span class="muted">· ${esc(u.role || "")}</span></b>${waiting ? '<span class="pill pending">Needs reply</span>' : '<span class="pill">Answered</span>'}</div>
-      ${msgs.map((m) => `<p style="margin:8px 0 0;${m.from_admin ? "padding-left:24px;color:var(--green)" : ""}">${m.kind !== "support" ? `<span class="pill held">${label[m.kind]}${m.about ? ": " + esc(m.about) : ""}</span> ` : ""}${m.from_admin ? "<b>Kodu:</b> " : ""}${esc(m.body)} <span class="muted" style="font-size:12px">${new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></p>`).join("")}
-      <form data-reply="${uid}" class="row" style="margin-top:10px"><input name="reply" placeholder="Reply as Kodu support" style="flex:1"><button class="ok" type="submit">Send</button></form>
-    </div>`;
-  }).join("");
-}
-
-function jobsTable(rows) {
-  if (!rows.length) return `<p class="muted">No jobs yet.</p>`;
-  return `<table><tr><th>Job</th><th>Expat</th><th class="hide-sm">Provider</th><th>Status</th></tr>` + rows.map((j) => `
-    <tr><td>${esc(j.title)}<br><span class="muted">${new Date(j.created_at).toLocaleDateString("en-GB")} · ${esc(j.district)}</span></td>
-    <td>${esc(j.expat && j.expat.full_name)}</td><td class="hide-sm">${esc(j.provider ? j.provider.business_name : "open request")}</td>
-    <td><span class="pill ${j.status === "booked" ? "held" : ""}">${esc(j.status)}</span></td></tr>`).join("") + `</table>`;
-}
-
-function alertBox(msg) {
-  const d = document.createElement("p"); d.className = "err"; d.textContent = msg; app.prepend(d); setTimeout(() => d.remove(), 5000);
+  const ps = document.getElementById("psearch");
+  if (ps) ps.onsubmit = (e) => { e.preventDefault(); ui.peopleQ = ps.q.value.trim(); load(); };
+  const jf = document.getElementById("jfilter");
+  if (jf) jf.onchange = () => { ui.jobsFilter = jf.value; draw(); };
 }
 
 start();

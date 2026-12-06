@@ -222,7 +222,13 @@ ${window.KoduI18n ? `<h3 style="font-size:17px;margin:4px 0 2px">App language</h
         const tgt = S.reportTarget || {};
         const ta = document.querySelector("textarea[name=rptext]");
         const body = (S.rp || "Report") + (ta && ta.value.trim() ? ": " + ta.value.trim() : "");
-        // let the screen go back and thank the person, then file the report
+        // A report becomes a complaint about that person, which the reporter can follow in Complaints
+        if (window.KoduComplaints) {
+          const reason = S.rp || "Something else", details = ta && ta.value.trim() ? ta.value.trim() : "";
+          const target = { name: tgt.name, pid: tgt.kind === "chat" || tgt.kind === "profile" || !tgt.kind ? S.view : null };
+          setTimeout(() => window.KoduComplaints.fromReport(reason, details || body, target), 0);
+          return;
+        }
         setTimeout(() => sendSupport("report", body, tgt.name || "content").then((ok) => { if (ok && live()) toast("Report sent to the Kodu team"); }), 0);
         return;
       }

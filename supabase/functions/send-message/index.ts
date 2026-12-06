@@ -58,6 +58,8 @@ Deno.serve(async (req) => {
   }
   const me = await currentProfile(req);
   if (!me) return json({ error: "Log in first" }, 401);
+  const { data: acct } = await adminClient().from("users").select("suspended_at").eq("id", me.id).single();
+  if (acct?.suspended_at) return json({ error: "Your account is suspended. Contact Kodu support." }, 403);
   const { job_id, text } = await req.json();
   if (!job_id || !text?.trim()) return json({ error: "job_id and text are required" }, 400);
 
