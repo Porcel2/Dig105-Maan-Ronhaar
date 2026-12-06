@@ -50,7 +50,11 @@ Deno.serve(async (req) => {
   const cronToken = req.headers.get("x-cron-secret");
   if (cronToken) {
     const ok = (await adminClient().rpc("cron_secret_ok", { token: cronToken })).data === true;
-    return ok ? json(await deeplCheck()) : json({ error: "Not allowed" }, 403);
+    if (!ok) return json({ error: "Not allowed" }, 403);
+    // Probe: what would a message become? Nothing is saved.
+    const probe = await req.json().catch(() => ({}));
+    if (probe.text) return json(await translate(String(probe.text), String(probe.from || "en"), String(probe.to || "et")));
+    return json(await deeplCheck());
   }
   const me = await currentProfile(req);
   if (!me) return json({ error: "Log in first" }, 401);
@@ -68,6 +72,12 @@ Deno.serve(async (req) => {
   const from = await preferredLanguage(db, me.id, job.written_language);
   const to = await preferredLanguage(db, otherId, "et");
   const t = await translate(text.trim(), from, to);
+  // DeepL may guess a language Kodu does not list (a short "hi" can look Dutch): then the
+  // sender's own language is recorded, as the database only accepts listed languages
+  const { data: known } = await db.from("languages").select("code");
+  const listed = new Set((known ?? []).map((l) => String(l.code).trim()));
+  if (!listed.has(t.source)) t.source = listed.has(from) ? from : "en";
+  if (!listed.has(t.language)) t.language = t.source;
 
   const { data: msg, error } = await db.from("messages").insert({
     job_id, sender_id: me.id, original_text: text.trim(), original_language: t.source,

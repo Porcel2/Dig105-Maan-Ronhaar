@@ -312,9 +312,17 @@ window.keepTyping = function (draw) {
   }, 4000);
 
   async function sendLive(jobId, text, local) {
+    if (local) { local.sending = true; rerender(); }
     const { data, error } = await api.sendMessage(jobId, text);
-    if (error) { err("message", error); return; }
-    if (local && data && data.id) { local.dbMsg = data.id; save(); }
+    if (local) delete local.sending;
+    if (error || !data || !data.id) {
+      err("message", error || "no message saved");
+      if (local) local.failed = true;
+      save(); rerender(); toast("Message not sent. Please try again.", "err");
+      return;
+    }
+    if (local) { local.dbMsg = data.id; delete local.failed; }
+    save(); rerender();
   }
 
   // ---------- provider: real requests and quotes ----------
