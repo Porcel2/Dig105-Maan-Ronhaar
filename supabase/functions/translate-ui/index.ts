@@ -14,12 +14,14 @@ const TARGET: Record<string, string> = {
 };
 const MAX_KEYS = 150;
 
-let allowed: Set<string> | null = null;
+// The list is read from the live site and refreshed every 10 minutes, so new screen text
+// becomes translatable soon after a deploy
+let allowed: Set<string> | null = null, readAt = 0;
 async function allowedKeys() {
-  if (allowed) return allowed;
+  if (allowed && Date.now() - readAt < 600000) return allowed;
   const res = await fetch(`${SITE}/uistrings.json`, { headers: { "cache-control": "no-cache" } });
-  allowed = new Set(res.ok ? await res.json() : []);
-  return allowed;
+  if (res.ok) { allowed = new Set(await res.json()); readAt = Date.now(); }
+  return allowed ?? new Set<string>();
 }
 
 const toTags = (k: string) => { let i = 0; return k.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!)).replace(/#/g, () => `<x i="${i++}"/>`); };
