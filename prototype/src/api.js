@@ -12,6 +12,10 @@
   const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
   const notLive = () => Promise.resolve({ data: null, error: { message: "Demo mode: backend not configured" } });
   const guard = (fn) => (live ? fn : notLive);
+  // Readable columns only: the landlord's email and Stripe ids stay on the server
+  const JOB = "id, expat_id, provider_id, category_id, service_id, title, description, written_language, district, scheduled_for, status, created_at";
+  const PAY = "id, job_id, amount, kodu_fee, method, status, paid_at, released_at";
+  const PROF = "user_id, business_name, bio, years_experience, cancellation_policy, verification_status, profile_score, pricing, hourly_rate, avg_rating, review_count, reply_time, badges, legacy_id, availability";
   const fn = (name, body) => sb.functions.invoke(name, { body });
 
   /** Storage keys only allow plain characters: "Foto lõpp (1).jpg" -> "Foto_lopp_1_.jpg" */
@@ -70,7 +74,7 @@
       return { data: rows, error: null };
     }),
     provider: guard((userId) => sb.from("provider_profiles")
-      .select("*, users!provider_profiles_user_id_fkey!inner(full_name, city, district, country_from), services(id, title, fixed_price, duration_min, category_id)")
+      .select(PROF + ", users!provider_profiles_user_id_fkey!inner(full_name, city, district, country_from), services(id, title, fixed_price, duration_min, category_id)")
       .eq("user_id", userId).single()),
     providerLanguages: guard((userId) => sb.from("user_languages").select("language_code, level").eq("user_id", userId)),
     providerReviews: guard((userId) => sb.from("reviews")
@@ -80,7 +84,7 @@
     // ---------- Provider: profile, menu, documents ----------
     createProviderProfile: guard(async (fields) => {
       const { data: me } = await api.me();
-      return sb.from("provider_profiles").insert({ user_id: me.id, ...fields }).select().single();
+      return sb.from("provider_profiles").insert({ user_id: me.id, ...fields }).select(PROF).single();
     }),
     saveMenuItem: guard(async (item /* {id?, category_id, title, fixed_price, duration_min} */) => {
       const { data: me } = await api.me();
@@ -100,14 +104,14 @@
     /** job: { category_id, title, description, written_language, district, scheduled_for, provider_id?, service_id?, landlord_email? } */
     requestJob: guard(async (job) => {
       const { data: me } = await api.me();
-      return sb.from("jobs").insert({ ...job, expat_id: me.id, status: "requested" }).select().single();
+      return sb.from("jobs").insert({ ...job, expat_id: me.id, status: "requested" }).select(JOB).single();
     }),
     myJobs: guard(() => sb.from("jobs")
-      .select("*, services(title, fixed_price), quotes(*), payments(amount, status), change_orders(*), reviews(*)")
+      .select(JOB + ", services(title, fixed_price), quotes(*), payments(amount, status), change_orders(*), reviews(*)")
       .order("created_at", { ascending: false })),
-    openRequests: guard(() => sb.from("jobs").select("*, categories(name)")
+    openRequests: guard(() => sb.from("jobs").select(JOB + ", categories(name)")
       .eq("status", "requested").is("provider_id", null).order("created_at", { ascending: false })),
-    job: guard((id) => sb.from("jobs").select("*, quotes(*), payments(*), change_orders(*), reviews(*)").eq("id", id).single()),
+    job: guard((id) => sb.from("jobs").select(JOB + ", quotes(*), payments(" + PAY + "), change_orders(*), reviews(*)").eq("id", id).single()),
     cancelJob: guard((id) => sb.from("jobs").update({ status: "cancelled" }).eq("id", id)),
 
     // ---------- Quotes ----------
@@ -119,7 +123,7 @@
       const a = await sb.from("quotes").update({ status: "accepted" }).eq("id", quote.id);
       if (a.error) return a;
       await sb.from("quotes").update({ status: "declined" }).eq("job_id", quote.job_id).neq("id", quote.id);
-      return sb.from("jobs").update({ provider_id: quote.provider_id, status: "quoted" }).eq("id", quote.job_id).select().single();
+      return sb.from("jobs").update({ provider_id: quote.provider_id, status: "quoted" }).eq("id", quote.job_id).select(JOB).single();
     }),
 
     // ---------- Change orders ----------

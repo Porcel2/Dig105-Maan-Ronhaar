@@ -2,7 +2,7 @@
 // Also run every hour by the database scheduler with { auto: true } and its x-cron-secret header
 // (checked against a secret kept in the database vault): releases jobs 72 h after the visit with no dispute.
 import Stripe from "npm:stripe@23";
-import { adminClient, cents, cors, currentProfile, json, notify } from "../_shared/clients.ts";
+import { adminClient, cents, cors, currentProfile, isAdmin, json, notify } from "../_shared/clients.ts";
 
 // Test payments (made without Stripe, no payment intent) are released without a bank transfer.
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY");
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
   const me = await currentProfile(req);
   if (!me) return json({ error: "Log in first" }, 401);
   const { data: job } = await db.from("jobs").select("expat_id").eq("id", body.job_id).single();
-  if (!job || (job.expat_id !== me.id && me.role !== "admin")) return json({ error: "Only the expat can confirm the job" }, 403);
+  if (!job || (job.expat_id !== me.id && !(me.role === "admin" && await isAdmin(req)))) return json({ error: "Only the expat can confirm the job" }, 403);
   const result = await release(db, body.job_id);
   return json(result, "error" in result ? 409 : 200);
 });

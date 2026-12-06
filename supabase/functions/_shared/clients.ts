@@ -40,6 +40,12 @@ export async function notify(to: string | null | undefined, subject: string, tex
   }).catch(() => {});
 }
 
+/** True only for an admin whose session passed the second sign in step (checked by the database). */
+export async function isAdmin(req: Request) {
+  const { data } = await userClient(req).rpc("is_admin");
+  return data === true;
+}
+
 export const KODU_FEE = 0.10;
 export const cents = (eur: number) => Math.round(eur * 100);
 export const round2 = (x: number) => Math.round(x * 100) / 100;

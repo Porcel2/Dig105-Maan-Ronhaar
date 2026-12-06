@@ -81,7 +81,7 @@ const STATUS = { open: "Open", in_review: "In review", resolved: "Resolved", rej
 const TABS = [["overview", "Overview"], ["complaints", "Complaints"], ["problems", "Problems"], ["support", "Support"], ["providers", "Providers"], ["people", "People"], ["jobs", "Jobs"], ["payments", "Payments"], ["activity", "Activity"]];
 let tab = (location.hash || "#overview").slice(1);
 if (!TABS.some(([k]) => k === tab)) tab = "overview";
-let me = null, data = {}, ui = { cFilter: "active", open: null, openJob: null, peopleQ: "", jobsFilter: "" };
+let started = false, me = null, data = {}, ui = { cFilter: "active", open: null, openJob: null, peopleQ: "", jobsFilter: "" };
 
 function toast(msg, bad) { const d = document.createElement("div"); d.className = "toast"; if (bad) d.style.background = "var(--terra-ink)"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
 
@@ -99,6 +99,56 @@ function loginView(msg) {
   };
 }
 
+// Second sign in step: a 6 digit code from an authenticator app (Google Authenticator, 1Password, Authy...).
+// The database only grants admin rights to a session that passed this step.
+function codeForm(title, intro, extra, onCode) {
+  document.getElementById("tabs").style.display = "none";
+  app.innerHTML = `<form class="login" id="mfa"><h2>${title}</h2><p class="muted">${intro}</p>${extra || ""}
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 digit code" required style="letter-spacing:4px;font-size:20px;text-align:center">
+    <button class="ok" type="submit">Continue</button><p class="err" id="mfaerr"></p>
+    <p class="muted" style="font-size:13px"><button class="link" type="button" id="mfaout">Log out</button></p></form>`;
+  document.getElementById("mfaout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const f = document.getElementById("mfa");
+  f.code.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    f.querySelector("button[type=submit]").disabled = true;
+    const msg = await onCode(f.code.value.replace(/\s/g, ""));
+    if (msg) { document.getElementById("mfaerr").textContent = msg; f.querySelector("button[type=submit]").disabled = false; f.code.select(); return; }
+    start();
+  };
+}
+
+// Supabase returns the QR code as raw SVG after a comma; encode it so every browser shows it
+const qrSrc = (q) => { const i = String(q || "").indexOf("<svg"); return i < 0 ? q : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(q.slice(i)); };
+
+async function secondStep() {
+  const { data: lvl } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (lvl && lvl.currentLevel === "aal2") return true;
+  const { data: f, error } = await sb.auth.mfa.listFactors();
+  if (error) { loginView(error.message); return false; }
+  const ready = (f.totp || []).find((x) => x.status === "verified");
+  if (ready) {
+    codeForm("Enter your code", "Open your authenticator app and type the 6 digit code for Kodu admin.", "", async (code) => {
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: ready.id, code });
+      return error ? "That code did not work. Check the time on your phone and try the newest code." : null;
+    });
+    return false;
+  }
+  // First time: set up the authenticator. Clear any setup that was started and not finished.
+  for (const x of (f.all || []).filter((x) => x.status !== "verified")) await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data: en, error: enErr } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Kodu admin " + new Date().toISOString().slice(0, 10), issuer: "Kodu admin" });
+  if (enErr) { loginView(enErr.message); return false; }
+  codeForm("Protect the admin panel", "Admin accounts need a second step. Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or Authy), then type the 6 digit code it shows.",
+    `<img src="${esc(qrSrc(en.totp.qr_code))}" alt="QR code for your authenticator app" width="200" height="200" style="align-self:center;background:#fff;padding:8px;border-radius:12px">
+     <p class="muted" style="font-size:13px;margin:0">Cannot scan? Enter this key by hand: <code style="user-select:all;word-break:break-all">${esc(en.totp.secret)}</code></p>`,
+    async (code) => {
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: en.id, code });
+      return error ? "That code did not work. Type the code your app shows now." : null;
+    });
+  return false;
+}
+
 async function start() {
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return loginView();
@@ -108,6 +158,9 @@ async function start() {
     await sb.auth.signOut();
     return loginView("This account is not an admin. Ask the project owner to give it the admin role.");
   }
+  if (!(await secondStep())) return;
+  if (started) return load(true);
+  started = true;
   document.getElementById("who").innerHTML = esc(me.full_name) + ` · <button class="link" id="out">Log out</button>`;
   document.getElementById("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
   const r = document.getElementById("refresh"); r.style.display = ""; r.onclick = () => load(true);
@@ -128,7 +181,7 @@ async function load(show) {
     const [pending, jobs, pays, provCount, support, disputes, complaints, updates, actions, people] = await Promise.all([
       sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!provider_profiles_user_id_fkey!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
       sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(100),
-      sb.from("payments").select("id, job_id, amount, kodu_fee, method, status, stripe_payment_intent, stripe_transfer, paid_at, released_at, jobs(title)").order("id", { ascending: false }).limit(200),
+      sb.rpc("admin_payments", { lim: 200 }),
       sb.from("provider_profiles").select("user_id", { count: "exact", head: true }).eq("verification_status", "verified"),
       sb.from("support_messages").select("id, user_id, from_admin, kind, about, body, created_at, users(full_name, role)").order("created_at", { ascending: true }).limit(500),
       sb.from("jobs").select("id, title, district, created_at, expat_id, provider_id, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name), payments(amount, kodu_fee, status), messages(original_text, sent_at, sender_id)").eq("status", "disputed").order("created_at", { ascending: false }),
@@ -141,7 +194,7 @@ async function load(show) {
     if (firstError) toast(firstError.error.message, true);
     const byComplaint = {};
     (updates.data || []).forEach((u) => (byComplaint[u.complaint_id] = byComplaint[u.complaint_id] || []).push(u));
-    data = { pending: pending.data || [], jobs: jobs.data || [], pays: pays.data || [], provCount: provCount.count, support: support.data || [],
+    data = { pending: pending.data || [], jobs: jobs.data || [], pays: (pays.data || []).map((x) => ({ ...x, jobs: { title: x.job_title } })), provCount: provCount.count, support: support.data || [],
              disputes: disputes.data || [], complaints: (complaints.data || []).map((c) => ({ ...c, updates: byComplaint[c.id] || [] })),
              actions: actions.data || [], people: people.data || [] };
     draw();
@@ -259,7 +312,23 @@ function caseFor(j, party) {
   return all.find((c) => ["open", "in_review"].includes(c.status)) || all[0] || null;
 }
 
+// Photos people added to the job (request, problem report, finished work), shown to Kodu when settling
+const photoCache = {};
+async function loadJobPhotos(jobId) {
+  if (photoCache[jobId]) return;
+  photoCache[jobId] = { list: [] };
+  const { data: files } = await sb.storage.from("job-photos").list(String(jobId), { limit: 50, sortBy: { column: "created_at", order: "desc" } });
+  const paths = (files || []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => jobId + "/" + f.name);
+  if (paths.length) {
+    const { data: urls } = await sb.storage.from("job-photos").createSignedUrls(paths, 3600);
+    photoCache[jobId].list = (urls || []).filter((u) => u.signedUrl).map((u) => ({ url: u.signedUrl, image: !/\.pdf$/i.test(u.path || "") }));
+  }
+  if (ui.openJob === jobId) draw();
+}
+
 function disputeDetail(j) {
+  loadJobPhotos(j.id);
+  const photos = (photoCache[j.id] || {}).list || [];
   const cust = (j.expat && j.expat.full_name) || "Customer", prov = (j.provider && j.provider.business_name) || "Provider";
   const chat = (j.messages || []).slice().sort((a, b) => new Date(a.sent_at) - new Date(b.sent_at)).slice(-12);
   const thread = (party, name) => {
@@ -278,6 +347,7 @@ function disputeDetail(j) {
       ${thread("customer", cust)}
       ${thread("provider", prov)}
     </div>
+    <div><h3>Photos on this job</h3>${photos.length ? `<div class="row" style="flex-wrap:wrap">${photos.map((p) => p.image ? `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="Job photo" style="width:120px;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>` : `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="pill">PDF file</a>`).join("")}</div>` : `<span class="muted">No photos on this job.</span>`}</div>
     <form class="row" data-dmsg="${j.id}:both"><input name="dm" data-key="${j.id}both" placeholder="Write the same message to both, for example asking each side for photos" style="flex:1"><button class="no" type="submit">Send to both</button></form>
   </div>`;
 }

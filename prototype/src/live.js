@@ -497,7 +497,7 @@ window.keepTyping = function (draw) {
   // files chosen before the account or the job exists wait here and are uploaded afterwards.
   const DOC_TYPE = { Front: "id_card", Back: "id_card", Selfie: "id_card", Licence: "trade_licence" };
   const waiting = { docs: [], request: [] };
-  const picker = Object.assign(document.createElement("input"), { type: "file", accept: "image/*,application/pdf" });
+  const picker = Object.assign(document.createElement("input"), { type: "file", accept: "image/jpeg,image/png,image/webp,image/heic" });
   picker.style.display = "none";
   document.body.appendChild(picker);
   let replaying = false;
@@ -578,10 +578,19 @@ window.keepTyping = function (draw) {
     const demo = !me && (S.loggedIn || isSample(S.email)); // demo session: photos stay in this browser only
     e.preventDefault(); e.stopImmediatePropagation();
     const tile = tileKey(el);
+    // ID documents may be a PDF; everything on a job (requests, problem reports, finished work) is a photo
+    const isDoc = el.dataset.doc !== undefined;
+    const old = picker.accept; picker.accept = isDoc ? "image/jpeg,image/png,image/webp,image/heic,application/pdf" : "image/jpeg,image/png,image/webp,image/heic";
     pickFile().then(async (picked) => {
+      picker.accept = old;
       if (!picked) return;
-      if (picked.size > 15 * 1024 * 1024) { toast("Files can be up to 15 MB", "err"); return; }
+      const isImage = /^image\//.test(picked.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(picked.name || "");
+      if (!isImage && !(isDoc && (picked.type === "application/pdf" || /\.pdf$/i.test(picked.name || "")))) {
+        toast(isDoc ? "Please choose a photo or a PDF of the document" : "Please choose a photo (JPG, PNG or HEIC)", "err"); return;
+      }
+      if (picked.size > (isImage ? 20 : 10) * 1024 * 1024) { toast(isImage ? "Photos can be up to 20 MB" : "PDF files can be up to 10 MB", "err"); return; }
       const { upload: file, preview } = await shrink(picked, 1600);
+      if (file.size > 10 * 1024 * 1024) { toast("This file is too large. Please choose one under 10 MB", "err"); return; }
       if (preview && tile) { pv()[tile] = preview; save(); }
       const d = el.dataset;
       // let the screen tick the button as before (find it again in case the screen redrew)
