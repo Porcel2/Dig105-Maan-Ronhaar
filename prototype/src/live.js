@@ -857,7 +857,9 @@ window.keepTyping = function (draw) {
     switching = true;
     try {
       toast("Switching to " + (to === "provider" ? "Mart, the test provider" : "Sofía, the test customer") + "…");
-      if (me) { await api.signOut(); me = null; state.me = null; }
+      // This window's login only: the other window stays signed in as the other test account
+      try { sessionStorage.setItem("kodu.tabAuth", "1"); } catch (x) {}
+      if (me) { await api.signOut("local"); me = null; state.me = null; }
       stopListening();
       const { error } = await api.signIn(TEST[to], TEST_PASSWORD);
       if (error) { toast(error.message, "err"); return; }

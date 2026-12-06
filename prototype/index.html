@@ -1573,7 +1573,15 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
 (function () {
   const cfg = window.KODU_CONFIG || {};
   const live = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
-  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+  // A window that used the Expat / Provider test switch keeps its login to itself (sessionStorage),
+  // so Sofía and Mart can be signed in side by side in two windows of the same browser.
+  const tabAuth = () => { try { return sessionStorage.getItem("kodu.tabAuth") === "1"; } catch (e) { return false; } };
+  const store = {
+    getItem: (k) => (tabAuth() ? sessionStorage : localStorage).getItem(k),
+    setItem: (k, v) => (tabAuth() ? sessionStorage : localStorage).setItem(k, v),
+    removeItem: (k) => (tabAuth() ? sessionStorage : localStorage).removeItem(k),
+  };
+  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { storage: store } }) : null;
   const notLive = () => Promise.resolve({ data: null, error: { message: "Demo mode: backend not configured" } });
   const guard = (fn) => (live ? fn : notLive);
   // Readable columns only: the landlord's email and Stripe ids stay on the server
@@ -1594,7 +1602,7 @@ if(/fulltour/.test(location.hash+location.search))setTimeout(()=>start("full"),3
       sb.auth.signUp({ email, password, options: { data: { role, full_name, district } } })),
     signIn: guard((email, password) => sb.auth.signInWithPassword({ email, password })),
     signInWithLink: guard((email) => sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } })),
-    signOut: guard(() => sb.auth.signOut()),
+    signOut: guard((scope) => sb.auth.signOut(scope ? { scope } : undefined)),
     me: guard(async () => {
       const { data, error } = await sb.rpc("my_profile");
       return { data: data && data[0], error };
@@ -2628,7 +2636,9 @@ window.keepTyping = function (draw) {
     switching = true;
     try {
       toast("Switching to " + (to === "provider" ? "Mart, the test provider" : "Sofía, the test customer") + "…");
-      if (me) { await api.signOut(); me = null; state.me = null; }
+      // This window's login only: the other window stays signed in as the other test account
+      try { sessionStorage.setItem("kodu.tabAuth", "1"); } catch (x) {}
+      if (me) { await api.signOut("local"); me = null; state.me = null; }
       stopListening();
       const { error } = await api.signIn(TEST[to], TEST_PASSWORD);
       if (error) { toast(error.message, "err"); return; }
