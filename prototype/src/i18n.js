@@ -1,0 +1,156 @@
+/* Kodu app language: menus, buttons, labels and help in 16 languages.
+ *
+ * The screens are written in English. After every redraw this file swaps each piece of
+ * interface text for its translation in the chosen app language:
+ *   - only text on the app's own list (uistrings.js, collected from every screen) is
+ *     translated; what people write (chat, requests, reviews, names) is never touched here,
+ *     and chat keeps its own DeepL translation between the two people
+ *   - numbers are kept: "3 new requests" is looked up as "# new requests" and the 3 put back
+ *   - translations come from the shared cache (ui_translations); text nobody has needed yet
+ *     in that language is translated once by the translate-ui function (DeepL) and cached
+ *   - the choice is remembered in this browser; English needs nothing
+ * Without a backend (demo mode) the app stays in English.
+ */
+(() => {
+  const NAMES = { EN: "English", ET: "Eesti", RU: "Русский", UK: "Українська", ES: "Español", DE: "Deutsch", FI: "Suomi", PT: "Português",
+    FR: "Français", IT: "Italiano", LV: "Latviešu", PL: "Polski", SV: "Svenska", AR: "العربية", TR: "Türkçe", ZH: "中文" };
+  const KEYS = new Set(window.UI_KEYS || []);
+  const NUM = /(?<![A-Za-z])\d+(?:[.,:]\d+)*/g;
+  const SKIP = "script,style,textarea,.bub,.bub2,[data-notr],.devbar,#uilangsheet";
+  const ATTRS = ["placeholder", "aria-label", "title"];
+  const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+  let lang = NAMES[read("kodu.uilang")] ? read("kodu.uilang") : "EN";
+  let dict = {};
+  const want = new Set();
+  const textSrc = new WeakMap();   // text node -> { orig, shown }
+  const attrSrc = new WeakMap();   // element -> { attr: { orig, shown } }
+
+  const loadDict = (l) => { try { return JSON.parse(read("kodu.uidict." + l) || "{}"); } catch (e) { return {}; } };
+  const saveDict = () => store("kodu.uidict." + lang, JSON.stringify(dict));
+  dict = lang === "EN" ? {} : loadDict(lang);
+
+  function translated(orig) {
+    const nums = [];
+    const key = orig.replace(/\s+/g, " ").trim().replace(NUM, (m) => { nums.push(m); return "#"; });
+    if (!KEYS.has(key)) return null;
+    const tr = dict[key];
+    if (tr == null) { want.add(key); return null; }
+    const lead = orig.match(/^\s*/)[0], trail = orig.match(/\s*$/)[0];
+    return lead + tr.replace(/\{(\d+)\}/g, (_, i) => (nums[+i] != null ? nums[+i] : "")) + trail;
+  }
+
+  function applyText(node) {
+    let rec = textSrc.get(node);
+    if (!rec || node.nodeValue !== rec.shown) rec = { orig: node.nodeValue, shown: null };
+    const next = lang === "EN" ? rec.orig : translated(rec.orig);
+    const show = next == null ? rec.orig : next;
+    if (node.nodeValue !== show) node.nodeValue = show;
+    rec.shown = show; textSrc.set(node, rec);
+  }
+  function applyAttrs(el) {
+    let recs = attrSrc.get(el) || {};
+    for (const a of ATTRS) {
+      if (!el.hasAttribute(a)) continue;
+      const cur = el.getAttribute(a);
+      let rec = recs[a];
+      if (!rec || cur !== rec.shown) rec = { orig: cur, shown: null };
+      const next = lang === "EN" ? rec.orig : translated(rec.orig);
+      const show = next == null ? rec.orig : next;
+      if (cur !== show) el.setAttribute(a, show);
+      rec.shown = show; recs[a] = rec;
+    }
+    attrSrc.set(el, recs);
+  }
+
+  let observer = null, queued = false;
+  function applyAll() {
+    queued = false;
+    if (observer) observer.disconnect();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (!n.nodeValue.trim() || !n.parentElement || n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    let n; while ((n = walker.nextNode())) applyText(n);
+    document.querySelectorAll("[placeholder],[aria-label],[title]").forEach((el) => { if (!el.closest(SKIP)) applyAttrs(el); });
+    document.documentElement.lang = lang.toLowerCase();
+    document.querySelectorAll("[data-uilang-current]").forEach((el) => { el.textContent = lang; });
+    if (observer) observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    if (want.size) fetchMissing();
+  }
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(applyAll); } };
+
+  // ---------- translations from the backend ----------
+  const api = () => window.KoduAPI && window.KoduAPI.live && window.KoduAPI.client;
+  const cacheLoaded = new Set();
+  let fetching = null;
+  async function loadCache(l) {
+    const sb = api();
+    if (!sb || cacheLoaded.has(l)) return;
+    cacheLoaded.add(l);
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data, error } = await sb.from("ui_translations").select("key, text").eq("lang", l).range(from, from + 999);
+      if (error || !data) break;
+      data.forEach((r) => { dict[r.key] = r.text; });
+      if (data.length < 1000) break;
+    }
+    if (l === lang) { saveDict(); schedule(); }
+  }
+  function fetchMissing() {
+    if (fetching || lang === "EN" || !api()) return;
+    fetching = (async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      await loadCache(lang);
+      const l = lang;
+      const keys = [...want].filter((k) => dict[k] == null);
+      want.clear();
+      for (let i = 0; i < keys.length && l === lang; i += 150) {
+        const { data, error } = await api().functions.invoke("translate-ui", { body: { lang: l, keys: keys.slice(i, i + 150) } });
+        if (error || !data) { console.warn("[kodu i18n]", error); break; }
+        if (l === lang) Object.assign(dict, data.translations || {});
+      }
+      if (l === lang) { saveDict(); }
+    })().finally(() => { fetching = null; schedule(); });
+  }
+
+  // ---------- choosing the language ----------
+  function setLang(l) {
+    if (!NAMES[l]) return;
+    lang = l; store("kodu.uilang", l);
+    dict = l === "EN" ? {} : loadDict(l);
+    closeSheet();
+    if (typeof render === "function") { try { render(); } catch (e) {} }
+    schedule();
+    if (l !== "EN" && !api()) toast("Translated menus need the live app; this demo stays in English");
+  }
+  const list = () => Object.keys(NAMES).map((c) => `<button type="button" data-uilang="${c}" class="row between" style="width:100%;gap:12px;padding:12px 4px;border:none;border-bottom:1px solid #EDE8DF;background:none;font:inherit;font-size:16px;text-align:left;cursor:pointer"><span>${NAMES[c]}</span><span class="muted" style="font-size:13px">${c === lang ? "✓ " : ""}${c}</span></button>`).join("");
+  function openSheet() {
+    closeSheet();
+    const el = document.createElement("div");
+    el.id = "uilangsheet";
+    el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "App language");
+    el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(22,32,29,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+    el.innerHTML = `<div style="background:var(--bg,#F6F2EA);border-radius:24px;max-width:420px;width:100%;max-height:85vh;overflow:auto;padding:20px 20px 8px;box-shadow:0 20px 60px rgba(0,0,0,.25)"><div class="row between" style="margin-bottom:6px"><b style="font-family:Sora,sans-serif;font-size:20px">Language · Keel · Язык</b><button type="button" data-uilang-close class="ib" aria-label="Close" style="width:36px;height:36px">✕</button></div><p class="muted" style="font-size:13px;margin:0 0 8px">Menus and buttons. Chat is always translated for both people.</p>${list()}</div>`;
+    el.addEventListener("click", (e) => { if (e.target === el) closeSheet(); });
+    document.body.appendChild(el);
+  }
+  function closeSheet() { const el = document.getElementById("uilangsheet"); if (el) el.remove(); }
+
+  window.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-uilang],[data-uilang-open],[data-uilang-close]");
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.hasAttribute("data-uilang-close")) return closeSheet();
+    if (t.hasAttribute("data-uilang-open")) return openSheet();
+    setLang(t.dataset.uilang);
+  }, true);
+
+  window.KoduI18n = { get lang() { return lang; }, names: NAMES, setLang, open: openSheet, list };
+
+  const start = () => {
+    observer = new MutationObserver(schedule);
+    schedule();
+    if (lang !== "EN") setTimeout(() => loadCache(lang), 800); // the backend client starts a moment after the page
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();

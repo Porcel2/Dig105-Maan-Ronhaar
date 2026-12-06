@@ -26,9 +26,11 @@
   Object.assign(SCREENS, {
     langpick: () => {
       const cur = isProv() ? pNative() : myLang();
-      return `${bar()}${head("Your language", "Kodu translates messages, requests and quotes into this language, and shows you people who speak it.")}
+      return `${bar()}${head("Language", "The language of the app, and the language you read and write messages in.")}
+${window.KoduI18n ? `<h3 style="font-size:17px;margin:4px 0 2px">App language</h3><p class="muted" style="font-size:13px;margin:0 0 8px">Menus, buttons, labels and help.</p><div class="card" data-notr style="padding:4px 16px;margin-bottom:16px">${window.KoduI18n.list()}</div>` : ""}
+<h3 style="font-size:17px;margin:4px 0 2px">Your language for messages</h3><p class="muted" style="font-size:13px;margin:0 0 8px">Kodu translates messages, requests and quotes into it, and shows you people who speak it first.</p>
 <div class="card" style="padding:4px 16px">${Object.keys(LNAME).map((c) => `<button class="row between" data-lang-pick="${c}" style="${ROW}"><span>${LNAME[c]}</span>${c === cur ? `<span class="pill ok">Your language</span>` : ""}</button>`).join("")}</div>
-<p class="muted" style="font-size:13px;margin-top:10px">Menus stay in English in this prototype. Everything people write to each other is translated.</p>`;
+`;
     },
 
     homeinfo: () => `${bar()}${head("Home", "Used for bookings, so providers know where to go. Only the district is shown before you book.")}
