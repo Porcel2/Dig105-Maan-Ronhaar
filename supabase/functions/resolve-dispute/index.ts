@@ -6,7 +6,7 @@
 // Test payments (no Stripe payment intent) are settled in the database only; Stripe payments are
 // refunded and transferred through Stripe when STRIPE_SECRET_KEY is set.
 import Stripe from "npm:stripe@17";
-import { adminClient, cents, cors, currentProfile, isAdmin, json, notify, round2 } from "../_shared/clients.ts";
+import { adminClient, cents, cors, currentProfile, json, notify, round2 } from "../_shared/clients.ts";
 
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY");
 const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
@@ -14,7 +14,7 @@ const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const me = await currentProfile(req);
-  if (!me || me.role !== "admin" || !(await isAdmin(req))) return json({ error: "Admins only, after the second sign in step" }, 403);
+  if (!me || me.role !== "admin") return json({ error: "Admins only" }, 403);
   const { job_id, decision, provider_share } = await req.json().catch(() => ({}));
   const share = decision === "release" ? 1 : decision === "refund" ? 0 : Number(provider_share);
   if (!["release", "refund", "split"].includes(decision) || !(share >= 0 && share <= 1)) return json({ error: "Unknown decision" }, 400);

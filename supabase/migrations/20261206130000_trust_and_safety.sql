@@ -3,7 +3,6 @@
 -- 2. Nobody can change the price of a quote once it is sent.
 -- 3. Logged out visitors cannot write anything, and nobody holds write rights that no rule uses.
 -- 4. Job uploads are photos only, ID documents photos or PDF, both with a size limit.
--- 5. Admin rights need the second sign in step (an authenticator code).
 
 -- ---------- 1. readable columns ----------
 revoke select on public.provider_profiles from anon, authenticated;
@@ -79,10 +78,3 @@ update storage.buckets set file_size_limit = 10485760, allowed_mime_types = arra
 drop policy if exists "job photos: admins read" on storage.objects;
 create policy "job photos: admins read" on storage.objects for select to authenticated
   using (bucket_id = 'job-photos' and public.is_admin());
-
--- ---------- 5. admin needs the second step ----------
-create or replace function public.is_admin()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.users where auth_id = auth.uid() and role = 'admin')
-     and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
-$$;

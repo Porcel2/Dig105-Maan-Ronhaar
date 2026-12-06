@@ -99,6 +99,10 @@ function loginView(msg) {
   };
 }
 
+// Switched off for now to keep the demo simple. Set to true (and make is_admin() require aal2 in the
+// database) to bring back the authenticator code.
+const REQUIRE_SECOND_STEP = false;
+
 // Second sign in step: a 6 digit code from an authenticator app (Google Authenticator, 1Password, Authy...).
 // The database only grants admin rights to a session that passed this step.
 function codeForm(title, intro, extra, onCode) {
@@ -158,7 +162,7 @@ async function start() {
     await sb.auth.signOut();
     return loginView("This account is not an admin. Ask the project owner to give it the admin role.");
   }
-  if (!(await secondStep())) return;
+  if (REQUIRE_SECOND_STEP && !(await secondStep())) return;
   if (started) return load(true);
   started = true;
   document.getElementById("who").innerHTML = esc(me.full_name) + ` · <button class="link" id="out">Log out</button>`;
