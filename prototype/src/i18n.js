@@ -31,6 +31,19 @@
   const saveDict = () => store("kodu.uidict." + lang, JSON.stringify(dict));
   dict = lang === "EN" ? {} : loadDict(lang);
 
+  // DeepL sometimes drops the space next to a number: put it back where the English had one
+  function fixSpacing(key, tr) {
+    const parts = key.split("#");
+    for (let i = 0; i < parts.length - 1; i++) {
+      const tok = "{" + i + "}";
+      let at = tr.indexOf(tok);
+      if (at < 0) continue;
+      if (/\s$/.test(parts[i]) && at > 0 && /[\p{L}\p{N}.,:]/u.test(tr[at - 1])) { tr = tr.slice(0, at) + " " + tr.slice(at); at++; }
+      const end = at + tok.length;
+      if (/^\s/.test(parts[i + 1]) && end < tr.length && /[\p{L}\p{N}]/u.test(tr[end])) tr = tr.slice(0, end) + " " + tr.slice(end);
+    }
+    return tr;
+  }
   function translated(orig) {
     const nums = [];
     const key = orig.replace(/\s+/g, " ").trim().replace(NUM, (m) => { nums.push(m); return "#"; });
@@ -91,7 +104,7 @@
     for (let from = 0; from < 5000; from += 1000) {
       const { data, error } = await sb.from("ui_translations").select("key, text").eq("lang", l).range(from, from + 999);
       if (error || !data) break;
-      data.forEach((r) => { dict[r.key] = r.text; });
+      data.forEach((r) => { dict[r.key] = fixSpacing(r.key, r.text); });
       if (data.length < 1000) break;
     }
     if (l === lang) { saveDict(); schedule(); }
@@ -107,7 +120,7 @@
       for (let i = 0; i < keys.length && l === lang; i += 150) {
         const { data, error } = await api().functions.invoke("translate-ui", { body: { lang: l, keys: keys.slice(i, i + 150) } });
         if (error || !data) { console.warn("[kodu i18n]", error); break; }
-        if (l === lang) Object.assign(dict, data.translations || {});
+        if (l === lang) Object.entries(data.translations || {}).forEach(([k, t]) => { dict[k] = fixSpacing(k, t); });
       }
       if (l === lang) { saveDict(); }
     })().finally(() => { fetching = null; schedule(); });

@@ -25,6 +25,20 @@ async function allowedKeys() {
 const toTags = (k: string) => { let i = 0; return k.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!)).replace(/#/g, () => `<x i="${i++}"/>`); };
 const fromTags = (t: string) => t.replace(/<x i="(\d+)"\s*\/>/g, "{$1}").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
+// DeepL sometimes drops the space next to a number: put it back where the English had one
+function fixSpacing(key: string, tr: string) {
+  const parts = key.split("#");
+  for (let i = 0; i < parts.length - 1; i++) {
+    const tok = "{" + i + "}";
+    let at = tr.indexOf(tok);
+    if (at < 0) continue;
+    if (/\s$/.test(parts[i]) && at > 0 && /[\p{L}\p{N}.,:]/u.test(tr[at - 1])) { tr = tr.slice(0, at) + " " + tr.slice(at); at++; }
+    const end = at + tok.length;
+    if (/^\s/.test(parts[i + 1]) && end < tr.length && /[\p{L}\p{N}]/u.test(tr[end])) tr = tr.slice(0, end) + " " + tr.slice(end);
+  }
+  return tr;
+}
+
 async function deepl(texts: string[], target: string) {
   const key = Deno.env.get("DEEPL_API_KEY") ?? Deno.env.get("DEEPL");
   if (!key) throw new Error("DeepL is not set up");
@@ -59,7 +73,7 @@ Deno.serve(async (req) => {
     for (let i = 0; i < missing.length; i += 50) {
       const part = missing.slice(i, i + 50);
       const done = await deepl(part, TARGET[lang]);
-      const rows = part.map((key, j) => ({ lang, key, text: done[j] }));
+      const rows = part.map((key, j) => ({ lang, key, text: fixSpacing(key, done[j]) }));
       await db.from("ui_translations").upsert(rows, { onConflict: "lang,key", ignoreDuplicates: true });
       rows.forEach((r) => { translations[r.key] = r.text; });
     }
