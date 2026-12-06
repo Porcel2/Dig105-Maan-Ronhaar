@@ -227,6 +227,7 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     const text = ((document.querySelector("textarea[name=dtext]") || {}).value || S.dsp.t || "").trim();
     const job = (S.jobs2 || []).find((x) => x.id === S.jobId);
     if (!job) return;
+    job.disputedAt = Date.now();
     const key = job.dbId ? "db" + job.dbId : job.id;
     setTimeout(async () => {
       if (job.status !== "disputed") return;

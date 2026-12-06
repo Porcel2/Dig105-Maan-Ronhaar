@@ -2246,6 +2246,9 @@ window.keepTyping = function (draw) {
       // A problem settled by Kodu
       if (r.status === "cancelled" && (r.payments || []).some((x) => x.status === "refunded") && j.status !== "refunded") { j.status = "refunded"; changed = true; toast("Kodu refunded you for " + j.title); }
       if (r.status === "done" && j.status === "disputed") { j.status = "done"; changed = true; toast("Kodu settled the problem on " + j.title); }
+      // Reported from another device, or reopened by Kodu: follow the database
+      if (r.status === "disputed" && j.status === "paid") { j.status = "disputed"; changed = true; }
+      if (["booked", "in_progress"].includes(r.status) && j.status === "disputed" && !(j.disputedAt && Date.now() - j.disputedAt < 30000)) { j.status = "paid"; changed = true; }
       // Server side moves the screen cannot know about (released automatically, cancelled elsewhere)
       if (r.status === "done" && j.status === "paid") { j.status = "done"; changed = true; }
       if (r.status === "cancelled" && !["cancelled", "refunded"].includes(j.status)) { j.status = "cancelled"; changed = true; }
@@ -3286,6 +3289,7 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     const text = ((document.querySelector("textarea[name=dtext]") || {}).value || S.dsp.t || "").trim();
     const job = (S.jobs2 || []).find((x) => x.id === S.jobId);
     if (!job) return;
+    job.disputedAt = Date.now();
     const key = job.dbId ? "db" + job.dbId : job.id;
     setTimeout(async () => {
       if (job.status !== "disputed") return;
