@@ -124,7 +124,12 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
   };
   before("ehome", suspendedNote);
   before("phome", suspendedNote);
-  after("job", () => `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`);
+  after("job", () => {
+    const j = (S.jobs2 || []).find((x) => x.id === S.jobId);
+    const c = j && (S.complaints || []).find((x) => String(x.id) === String(j.complaintId) || (j.dbId && x.job_id === j.dbId && ["open", "in_review"].includes(x.status)));
+    return c ? `<button class="btn s" data-complaint="${c.id}" style="margin-top:4px">Follow complaint ${ref(c.id)}</button>`
+      : `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`;
+  });
   after("preq", () => `<button class="btn s" data-complain-job style="margin-top:4px">Make a complaint about this job</button>`);
 
   // ---------- data ----------
@@ -210,6 +215,24 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     S.dsp = S.dsp || {};
     S.dsp.r = t.dataset.dr;
     document.querySelectorAll("[data-dr]").forEach((b) => { const on = b === t; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  }, true);
+
+  // "Report and hold payment" also opens a complaint about that job, so it shows under
+  // Complaints and in the admin panel, and Kodu can answer in the same thread
+  const DSP_CAT = { "Did not show up": "no_show", "Job not finished": "quality", "Poor quality": "quality", "Charged more than the quote": "price", "Damage to my home": "quality", "Something else": "other" };
+  window.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-act=sendDispute]");
+    if (!t || !S.dsp || !S.dsp.r) return;
+    const reason = S.dsp.r;
+    const text = ((document.querySelector("textarea[name=dtext]") || {}).value || S.dsp.t || "").trim();
+    const job = (S.jobs2 || []).find((x) => x.id === S.jobId);
+    if (!job) return;
+    const key = job.dbId ? "db" + job.dbId : job.id;
+    setTimeout(async () => {
+      if (job.status !== "disputed") return;
+      const id = await create({ category: DSP_CAT[reason] || "other", subject: reason + ": " + job.title, details: text || reason, job: key });
+      if (id != null) { job.complaintId = String(id); save(); }
+    }, 300);
   }, true);
 
   window.addEventListener("click", (e) => {
