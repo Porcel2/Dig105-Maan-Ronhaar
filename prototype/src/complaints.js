@@ -203,6 +203,15 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     S.cDraft = Object.assign({ category: "", job: "", subject: "", details: "" }, extra || {});
     save(); go("complaintnew");
   }
+  // "Report a problem" on a job: choosing what went wrong is shown at once, even if a redraw is slow
+  window.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-dr]");
+    if (!t) return;
+    S.dsp = S.dsp || {};
+    S.dsp.r = t.dataset.dr;
+    document.querySelectorAll("[data-dr]").forEach((b) => { const on = b === t; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  }, true);
+
   window.addEventListener("click", (e) => {
     const t = e.target.closest && e.target.closest("[data-act=newComplaint],[data-ccat],[data-complaint],[data-complain-job]");
     if (!t) return;

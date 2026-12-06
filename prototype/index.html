@@ -837,7 +837,7 @@ ${j.refund?`<div class="note">${ico("check","#16201D",16)}<span>${money(j.refund
 <div class="foot">${j.status==="quoted"?`<button class="btn a" data-go="pay" ${j.ll==="pending"?"disabled":""}>${ico("lock","#fff",20)}Pay ${money(q.total)} securely</button><button class="btn s" data-act="declineQuote">Decline quote</button>`:j.status==="paid"?`<button class="btn p" data-act="confirmDone">Confirm job is done</button><div class="row" style="gap:10px"><button class="btn s" style="flex:1" data-go="dispute">Report a problem</button><button class="btn s" style="flex:1" data-act="cancel">Cancel booking</button></div>`:j.status==="done"?(j.rated?`<button class="btn p" data-rebook="${p.id}">Book ${p.name.split(" ")[0]} again</button><p class="center muted">Thanks for your review.</p>`:`<button class="btn p" data-go="rate">Rate ${p.name.split(" ")[0]}</button><button class="btn s" data-rebook="${p.id}">Book again</button>`):j.status==="refunded"?`<button class="btn s" data-cat="${p.cat}">Find another ${p.trade.toLowerCase()}</button>`:j.status==="requested"?`<button class="btn s" data-act="cancel">Cancel request</button>`:""}</div>`},
 
 dispute:()=>{const j=S.jobs2.find(x=>x.id===S.jobId);const p=find(j.pid);S.dsp=S.dsp||{};return `${bar()}${head("Report a problem","Your payment stays on hold while Kodu looks into it. "+p.name.split(" ")[0]+" is notified and can reply.")}
-<div class="col"><span class="muted" style="font-weight:700">What went wrong?</span><div class="row wrap">${["Did not show up","Job not finished","Poor quality","Charged more than the quote","Damage to my home","Something else"].map(r=>`<button class="chip ${S.dsp.r===r?"on":""}" data-dr="${r}">${r}</button>`).join("")}</div></div>
+<div class="col"><span class="muted" style="font-weight:700">What went wrong?</span><div class="row wrap">${["Did not show up","Job not finished","Poor quality","Charged more than the quote","Damage to my home","Something else"].map(r=>`<button type="button" class="chip ${S.dsp.r===r?"on":""}" data-dr="${r}" aria-pressed="${S.dsp.r===r}">${S.dsp.r===r?ico("check","#fff",16):""}${r}</button>`).join("")}</div></div>
 <label class="f"><span class="l">Tell us more</span><textarea class="ta" name="dtext" placeholder="Write in ${LNAME[myLang()]}. ${p.name.split(" ")[0]} reads it translated.">${esc(S.dsp.t||"")}</textarea></label>
 <div class="col"><span class="muted" style="font-weight:700">Photos</span><div class="row">${["P1","P2"].map(k=>`<button type="button" class="photo ${S.dsp[k]?"done":""}" data-dp="${k}">${S.dsp[k]?ico("check","#fff",22):ico("plus","#56605C",20)}${S.dsp[k]?"Added":"Add photo"}</button>`).join("")}</div></div>
 ${err.dr?`<span class="errt">${err.dr}</span>`:""}
@@ -985,7 +985,7 @@ const _render=render;render=function(){_render();requestAnimationFrame(syncArrow
 addEventListener("resize",syncArrows);
 
 document.addEventListener("click",ev=>{const t=ev.target.closest("[data-dr],[data-dp],[data-resolve],[data-rebook],[data-report],[data-rp],[data-qr],[data-act=sendDispute],[data-act=sendReport],[data-cookie]");if(!t)return;ensure();const d=t.dataset;
-  if(d.dr){S.dsp.r=d.dr;const ta=document.querySelector("textarea[name=dtext]");if(ta)S.dsp.t=ta.value;save();render();return}
+  if(d.dr){S.dsp.r=d.dr;const ta=document.querySelector("textarea[name=dtext]");if(ta)S.dsp.t=ta.value;save();(window.keepTyping||(f=>f()))(render);return}
   if(d.dp){S.dsp[d.dp]=true;const ta=document.querySelector("textarea[name=dtext]");if(ta)S.dsp.t=ta.value;save();render();toast("Photo added");return}
   if(d.act==="sendDispute"){if(!S.dsp.r){err={dr:"Choose what went wrong"};render();return}const j=S.jobs2.find(x=>x.id===S.jobId);j.status="disputed";j.dispute=S.dsp.r;S.dsp={};save();goBack();toast("Problem reported, payment on hold");return}
   if(d.resolve){const j=S.jobs2.find(x=>x.id===S.jobId);const tot=quote(j).total;if(d.resolve==="release"){j.status="done";toast("Payment released to the provider")}else{j.status=d.resolve==="full"?"refunded":"done";j.refund=d.resolve==="full"?tot:Math.round(tot*0.5*100)/100;toast(money(j.refund)+" refunded")}save();render();return}
@@ -3262,6 +3262,15 @@ ${open ? `<form class="row" data-form="complaintmsg" style="gap:8px;position:sti
     S.cDraft = Object.assign({ category: "", job: "", subject: "", details: "" }, extra || {});
     save(); go("complaintnew");
   }
+  // "Report a problem" on a job: choosing what went wrong is shown at once, even if a redraw is slow
+  window.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-dr]");
+    if (!t) return;
+    S.dsp = S.dsp || {};
+    S.dsp.r = t.dataset.dr;
+    document.querySelectorAll("[data-dr]").forEach((b) => { const on = b === t; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  }, true);
+
   window.addEventListener("click", (e) => {
     const t = e.target.closest && e.target.closest("[data-act=newComplaint],[data-ccat],[data-complaint],[data-complain-job]");
     if (!t) return;
