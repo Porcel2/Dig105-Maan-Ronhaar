@@ -49,7 +49,8 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
 .phone .top b{font-family:Sora,sans-serif;color:var(--ink)}
 .phone .top span{font-size:13px;color:var(--muted)}
 .phone iframe{width:100%;height:min(780px,calc(100vh - 250px));min-height:560px;border:0;border-radius:22px;background:var(--ivory);box-shadow:0 0 0 8px var(--ink),0 14px 40px rgba(22,32,29,.25)}
-.log{margin-top:16px;background:var(--ink);color:var(--ivory);border-radius:12px;padding:8px 12px;font-size:12.5px;height:150px;overflow:auto}
+.own{font-size:13px;text-align:right;margin:14px 4px 0}
+.log{margin-top:8px;background:var(--ink);color:var(--ivory);border-radius:12px;padding:8px 12px;font-size:12.5px;height:150px;overflow:auto}
 .log .h{display:flex;justify-content:space-between;font-weight:700;opacity:.9;padding-bottom:4px}
 .log .r{padding:5px 0;border-top:1px solid rgba(255,255,255,.08)}
 .log .r div:first-child{display:flex;justify-content:space-between;gap:8px}
@@ -60,6 +61,7 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
 .nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 .nums div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
 .nums b{display:block;font:700 20px Sora,sans-serif;color:var(--ink)}
+.small-note{order:3;flex-basis:100%;font-size:13px;color:var(--muted);margin:0}
 @media (max-width:1100px){main{grid-template-columns:1fr}.phones{position:static}}
 </style>
 </head>
@@ -69,7 +71,7 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
   <p>Kodu connects expats in Estonia with local tradespeople who speak their language. Two real test accounts are signed in below, side by side: <b>Sofía</b>, the customer, and <b>Mart</b>, the plumber. Follow the checklist; each step takes about a minute, and every backend call is explained under the phones.</p>
   <div class="bar">
     <button class="btn p" id="reset">Reset demo data</button>
-    <a class="btn" href="admin.html?email=kodu.admin%40example.com" target="_blank" rel="noopener">Open admin panel ↗</a>
+    <a class="btn" href="admin.html?look=1" target="_blank" rel="noopener">Admin panel, read only ↗</a>
     <a class="btn g" href="/" target="_blank" rel="noopener">Open the app in a full tab ↗</a>
     <a class="btn g" href="https://github.com/Porcel2/Dig105-Maan-Ronhaar" target="_blank" rel="noopener">Code on GitHub ↗</a>
     <span id="status" aria-live="polite"></span>
@@ -84,7 +86,7 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
         <b>Sofía (customer)</b><span><code>kodu.customer@example.com</code></span>
         <b>Mart (plumber)</b><span><code>kodu.provider@example.com</code></span>
         <b>Password</b><span><code>Kodu2026</code> for both</span>
-        <b>Admin</b><span><code>kodu.admin@example.com</code>, password shared by the team</span>
+        <b>Admin</b><span>No password needed to look around: the admin button opens a read only view of the test accounts. To act as Kodu, sign in as <code>kodu.admin@example.com</code> with the password the team shares.</span>
         <b>Test card</b><span><code>4242 4242 4242 4242</code>, any future date, any CVC</span>
       </div>
       <p style="font-size:13px;color:var(--muted);margin:10px 0 0">The phones sign in by themselves. Nothing here is real money: Stripe runs in test mode.</p>
@@ -119,7 +121,7 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
           <div class="tech">Creates a row in <b>complaints</b> and marks the job as disputed. A paid booking cannot be cancelled directly: the database refuses and points to this flow.</div></div></label></li>
 
         <li data-k="admin"><label><input type="checkbox"><div><h3>Settle it as Kodu <span class="who a">Admin</span></h3>
-          <div class="steps">Open the admin panel (button at the top). In <i>Problems</i>, open the job: both chats and photos are there. Message Sofía or Mart privately, then refund or release. They see “Kodu wrote to you”.</div>
+          <div class="steps">Open the admin panel (button at the top). It opens read only, showing just the test accounts: in <i>Problems</i>, open the job to see both chats and the complaint. Signed in as the admin, you can also message Sofía or Mart privately and then refund or release; they see “Kodu wrote to you”.</div>
           <div class="tech">Admin actions run as checked database functions and the <b>resolve-dispute</b> Edge Function. Each settlement is logged in <b>admin_actions</b>.</div></div></label></li>
 
         <li data-k="lang"><label><input type="checkbox"><div><h3>The app in your language <span class="who b">Either</span></h3>
@@ -142,8 +144,9 @@ ol.check li.done h3{color:var(--muted);text-decoration:line-through}
   </section>
 
   <section class="phones">
-    <div class="phone"><div class="top"><b>Sofía · customer</b><span>kodu.customer@example.com</span></div><iframe id="fa" title="Sofía, the customer" allow="clipboard-write"></iframe><div class="log" id="la"></div></div>
-    <div class="phone"><div class="top"><b>Mart · plumber</b><span>kodu.provider@example.com</span></div><iframe id="fb" title="Mart, the plumber" allow="clipboard-write"></iframe><div class="log" id="lb"></div></div>
+    <div class="phone"><div class="top"><b>Sofía · customer</b><span>kodu.customer@example.com</span></div><iframe id="fa" title="Sofía, the customer" allow="clipboard-write"></iframe><div class="own"><a href="/?as=expat" target="_blank" rel="noopener">Open Sofía in her own tab ↗</a></div><div class="log" id="la"></div></div>
+    <p class="small-note">Phones blank, or too small on this screen? Use <b>Open in its own tab</b>: each tab keeps its own login, so Sofía and Mart can still be open at the same time.</p>
+    <div class="phone"><div class="top"><b>Mart · plumber</b><span>kodu.provider@example.com</span></div><iframe id="fb" title="Mart, the plumber" allow="clipboard-write"></iframe><div class="own"><a href="/?as=provider" target="_blank" rel="noopener">Open Mart in his own tab ↗</a></div><div class="log" id="lb"></div></div>
   </section>
 </main>
 

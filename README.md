@@ -68,6 +68,31 @@ Every registration step has a Skip that fills sample data, and an Expat | Provid
 
 Acceptance criteria for each are on the Miro requirements frame, linked from [/miro-boards/](./miro-boards/).
 
+## Build Log
+| Dates | What was built |
+| --- | --- |
+| 11 to 14 Oct | Clickable prototype of both apps: expat and provider flows, desktop layout with sidebar, two pane chat, landlord step, VAT check |
+| 25 Oct | Legal documents; disputes, landlord approval, reporting, saved providers, quick replies; provider feedback round (quote templates, week view, photos) |
+| 2 to 8 Nov | Presentation mode with a scripted tour; fixed price service menus, portfolio, review replies, change orders; trust and safety policies, help centre, design system |
+| 4 Dec | Live backend switched on: Supabase database and security rules, Stripe test payments, escrow release, photo uploads, Google sign in |
+| 5 Dec | Every remaining screen built for real; Stripe Checkout and Connect payouts with webhook; email alerts; real reviews and insights |
+| 6 Dec | Translated chat between the test accounts; the whole app in 16 languages with Arabic right to left; complaints, suspensions and the admin panel; trust and safety hardening |
+| 7 Dec | Teacher guide, one click demo reset, read only admin view, database security review |
+
+The full history is in the [commit log](https://github.com/Porcel2/Dig105-Maan-Ronhaar/commits/main).
+
+## Known Limits
+Honest notes on what a real launch would still need:
+* **Test money only.** Stripe runs in test mode. Cards, escrow, refunds and payouts all work, but no real money moves.
+* **Provider checks are manual.** Providers upload ID and licence photos and an admin approves them in the admin panel. There is no automatic identity or licence check yet.
+* **Most providers are sample data.** The 414 providers are generated; only the test plumber Mart Test is a real account that answers requests and chats.
+* **Test emails go nowhere.** The test accounts use example.com addresses, so request and quote alerts to them are not delivered.
+* **Admin second sign in step is off.** An authenticator app step for admins is built but switched off to keep the demo simple.
+* **Machine translation.** Chat and app translations come from DeepL and are not checked by a person, apart from the trade words.
+* **No Apple sign in yet.** The button says it is coming soon; email and Google sign in are real.
+* **Leaked password check is off.** Supabase can reject passwords found in data breaches; it needs a paid Supabase plan. See the [security review](./documentation/trust-and-safety/security-review.md).
+* **Public demo reset.** Anyone can reset the demo from the teacher guide. It only touches the two test accounts and runs at most once every 20 seconds.
+
 ## Technology Notes
 * App: vanilla HTML, CSS and JavaScript in one file, no framework, installable as a phone app. Without a backend config it falls back to a demo mode that keeps state in the browser.
 * Backend (live): Supabase database with row level security on every table, storage, realtime chat and nine Edge Functions for DeepL translation, Stripe escrow payments, payouts, disputes and email. Migrations, functions and setup steps in [/supabase/](./supabase/).

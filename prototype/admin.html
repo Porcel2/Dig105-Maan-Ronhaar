@@ -89,7 +89,9 @@ function loginView(msg) {
   document.getElementById("tabs").style.display = "none";
   app.innerHTML = `<form class="login" id="f"><h2>Admin log in</h2><p class="muted">Only accounts with the admin role can use this page.</p>
     <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
-    <button class="ok" type="submit">Log in</button><p class="err">${esc(msg || "")}</p></form>`;
+    <button class="ok" type="submit">Log in</button><p class="err">${esc(msg || "")}</p>
+    <p class="muted" style="font-size:14px;border-top:1px solid var(--line, #D8D2C6);padding-top:12px;margin-top:4px">No admin password? <button class="link" type="button" id="look">Look around in read only mode</button>. It shows the two test accounts only and nothing can be changed.</p></form>`;
+  document.getElementById("look").onclick = () => startLook();
   document.getElementById("f").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -153,7 +155,24 @@ async function secondStep() {
   return false;
 }
 
+// ---------- look around mode: read only, test accounts only, no password ----------
+// The database function admin_demo_view() returns the same shapes as the admin queries, limited to
+// Sofía Test, Mart Test and the teacher admin account. Every button that would change something is blocked here.
+let look = false;
+async function startLook() {
+  look = true; started = true;
+  document.getElementById("who").innerHTML = `<span class="pill pending">Read only · test accounts</span> · <a class="link" href="admin.html?email=kodu.admin%40example.com">Sign in</a>`;
+  const r = document.getElementById("refresh"); r.style.display = ""; r.onclick = () => load(true);
+  setInterval(() => { if (!document.hidden) load(); }, 15000);
+  load(true);
+}
+const WRITES = "[data-cact],[data-note],[data-priority],[data-suspend],[data-verify],[data-settle],[data-doc]";
+const readOnly = (e) => { e.preventDefault(); e.stopPropagation(); toast("Read only mode: sign in as an admin to change anything.", true); };
+document.addEventListener("click", (e) => { if (look && e.target.closest && e.target.closest(WRITES)) readOnly(e); }, true);
+document.addEventListener("submit", (e) => { if (look && e.target.closest && e.target.closest("form[data-dmsg],form[data-reply]")) readOnly(e); }, true);
+
 async function start() {
+  if (new URLSearchParams(location.search).get("look") === "1") return startLook();
   const { data: s } = await sb.auth.getSession();
   if (!s.session) return loginView();
   const { data: rows } = await sb.rpc("my_profile");
@@ -182,6 +201,16 @@ async function load(show) {
   if (loading) return loading;
   if (show) app.innerHTML = `<main><p class="muted">Loading…</p></main>`;
   loading = (async () => {
+    if (look) {
+      const { data: v, error } = await sb.rpc("admin_demo_view");
+      if (error) toast(error.message, true);
+      const d = v || {}, by = {};
+      (d.updates || []).forEach((u) => (by[u.complaint_id] = by[u.complaint_id] || []).push(u));
+      data = { pending: d.pending || [], jobs: d.jobs || [], pays: (d.pays || []).map((x) => ({ ...x, jobs: { title: x.job_title } })), provCount: d.provCount || 0, support: d.support || [],
+               disputes: d.disputes || [], complaints: (d.complaints || []).map((c) => ({ ...c, updates: by[c.id] || [] })), actions: d.actions || [], people: d.people || [] };
+      draw();
+      return;
+    }
     const [pending, jobs, pays, provCount, support, disputes, complaints, updates, actions, people] = await Promise.all([
       sb.from("provider_profiles").select("user_id, business_name, bio, hourly_rate, verification_status, users!provider_profiles_user_id_fkey!inner(full_name, city, district, created_at), services(title, fixed_price), verification_documents(id, doc_type, status, file_path, uploaded_at)").neq("verification_status", "verified").order("user_id", { ascending: false }),
       sb.from("jobs").select("id, title, status, district, created_at, expat:users!jobs_expat_id_fkey(full_name), provider:provider_profiles(business_name)").order("created_at", { ascending: false }).limit(100),
@@ -319,7 +348,7 @@ function caseFor(j, party) {
 // Photos people added to the job (request, problem report, finished work), shown to Kodu when settling
 const photoCache = {};
 async function loadJobPhotos(jobId) {
-  if (photoCache[jobId]) return;
+  if (photoCache[jobId] || look) return; // photos are private: signed in admins only
   photoCache[jobId] = { list: [] };
   const { data: files } = await sb.storage.from("job-photos").list(String(jobId), { limit: 50, sortBy: { column: "created_at", order: "desc" } });
   const paths = (files || []).filter((f) => f.name && !f.name.startsWith(".")).map((f) => jobId + "/" + f.name);
@@ -351,7 +380,7 @@ function disputeDetail(j) {
       ${thread("customer", cust)}
       ${thread("provider", prov)}
     </div>
-    <div><h3>Photos on this job</h3>${photos.length ? `<div class="row" style="flex-wrap:wrap">${photos.map((p) => p.image ? `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="Job photo" style="width:120px;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>` : `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="pill">PDF file</a>`).join("")}</div>` : `<span class="muted">No photos on this job.</span>`}</div>
+    <div><h3>Photos on this job</h3>${photos.length ? `<div class="row" style="flex-wrap:wrap">${photos.map((p) => p.image ? `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="Job photo" style="width:120px;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>` : `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="pill">PDF file</a>`).join("")}</div>` : `<span class="muted">${look ? "Photos are private: sign in as an admin to see them." : "No photos on this job."}</span>`}</div>
     <form class="row" data-dmsg="${j.id}:both"><input name="dm" data-key="${j.id}both" placeholder="Write the same message to both, for example asking each side for photos" style="flex:1"><button class="no" type="submit">Send to both</button></form>
   </div>`;
 }
