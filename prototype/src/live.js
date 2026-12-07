@@ -332,6 +332,8 @@ window.keepTyping = function (draw) {
       .select("id, title, description, district, scheduled_for, status, created_at, provider_id, expat_id, users!jobs_expat_id_fkey(full_name, district, avatar_url, user_languages(language_code, level))")
       .in("status", ["requested", "quoted", "booked", "in_progress", "done", "disputed", "cancelled"]).order("created_at", { ascending: false }).limit(50);
     if (error) return err("provider jobs", error);
+    const liveIds = new Set(data.map((r) => r.id));
+    S.pjobs = (S.pjobs || []).filter((j) => !j.dbJob || liveIds.has(j.dbJob));
     // A real provider sees only their own jobs and money: the prototype's sample requests and
     // payouts are cleared once, the first time this account loads its jobs on this device.
     if (S.realFor !== me.id) {
@@ -443,6 +445,10 @@ window.keepTyping = function (draw) {
     if (error) return err("my jobs", error);
     if (typeof ensure === "function") ensure();
     let changed = false;
+    // Jobs removed from the database (for example by the demo reset) leave this screen too
+    const liveIds = new Set(data.map((r) => r.id)), before = (S.jobs2 || []).length;
+    S.jobs2 = (S.jobs2 || []).filter((j) => !j.dbId || liveIds.has(j.dbId));
+    if (S.jobs2.length !== before) { changed = true; if (S.jobId && !S.jobs2.some((j) => j.id === S.jobId)) S.jobId = null; }
     for (const r of data) {
       const p = P.find((x) => x.dbId === r.provider_id);
       if (!p) continue;

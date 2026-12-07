@@ -516,6 +516,13 @@ function wire() {
 }
 
 start();
+// admin.html?email=… (linked from the teacher page) fills in the email on the sign in form
+(function () {
+  const em = new URLSearchParams(location.search).get("email");
+  if (!em || !/^[^\s@<>"]+@[^\s@<>"]+$/.test(em)) return;
+  const fill = () => { const i = document.querySelector('input[name="email"]'); if (i && !i.value) { i.value = em; const p = document.querySelector('input[name="password"]'); if (p) p.focus(); } };
+  fill(); new MutationObserver(fill).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

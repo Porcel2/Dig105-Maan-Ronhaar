@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodu · Teacher guide</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16201D;--body:#3B4541;--muted:#56605C;--ivory:#F6F2EA;--ground:#E9E4DA;--line:#D8D2C6;--green:#0E5A4C;--mint:#BFE3D6;--terra:#D9643A;--yellow:#F2C14E;--err:#C2451C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--body);font:15px/1.5 "DM Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Sora,sans-serif;color:var(--ink);letter-spacing:-.01em;margin:0}
+a{color:var(--green)}
+header{background:var(--ink);color:var(--ivory);padding:22px 28px}
+header h1{color:var(--ivory);font-size:26px}
+header p{margin:6px 0 0;opacity:.85;max-width:760px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:10px;padding:9px 14px;font:600 14px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;background:var(--ivory);color:var(--ink)}
+.btn.p{background:var(--terra);color:#fff}
+.btn.g{background:transparent;color:var(--ivory);border-color:rgba(246,242,234,.35)}
+.btn:disabled{opacity:.6;cursor:wait}
+#status{font-size:14px;align-self:center;margin-left:4px}
+main{display:grid;grid-template-columns:minmax(330px,440px) 1fr;gap:22px;padding:22px 28px;align-items:start}
+.card{background:var(--ivory);border-radius:16px;padding:18px 18px;border:1px solid var(--line)}
+.card+.card{margin-top:14px}
+.logins{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:8px}
+.logins b{color:var(--ink)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+.prog{display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.prog .track{flex:1;height:8px;border-radius:8px;background:var(--ground);overflow:hidden}
+.prog .fill{height:100%;background:var(--green);width:0;transition:width .3s}
+ol.check{list-style:none;margin:8px 0 0;padding:0;counter-reset:c}
+ol.check li{counter-increment:c;border-top:1px solid var(--line);padding:12px 0}
+ol.check label{display:flex;gap:10px;cursor:pointer;align-items:flex-start}
+ol.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--green);flex-shrink:0}
+ol.check h3{font-size:15px}
+ol.check h3::before{content:counter(c) ". ";color:var(--muted);font-weight:600}
+ol.check li.done h3{color:var(--muted);text-decoration:line-through}
+.who{display:inline-block;font:700 11px "DM Sans";text-transform:uppercase;letter-spacing:.04em;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.who.s{background:#FCE3D8;color:#8A3414}.who.m{background:var(--mint);color:var(--green)}.who.a{background:#E8E2F7;color:#4B3A8C}.who.b{background:#FFF1C9;color:#7A5A00}
+.steps{margin:4px 0 0 30px;font-size:14px}
+.tech{margin:6px 0 0 30px;font-size:13px;color:var(--muted)}
+.tech b{color:var(--body)}
+.phones{display:flex;gap:18px;flex-wrap:wrap;position:sticky;top:12px}
+.phone{flex:1 1 360px;max-width:430px;min-width:330px}
+.phone .top{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 6px}
+.phone .top b{font-family:Sora,sans-serif;color:var(--ink)}
+.phone .top span{font-size:13px;color:var(--muted)}
+.phone iframe{width:100%;height:min(780px,calc(100vh - 250px));min-height:560px;border:0;border-radius:22px;background:var(--ivory);box-shadow:0 0 0 8px var(--ink),0 14px 40px rgba(22,32,29,.25)}
+.log{margin-top:16px;background:var(--ink);color:var(--ivory);border-radius:12px;padding:8px 12px;font-size:12.5px;height:150px;overflow:auto}
+.log .h{display:flex;justify-content:space-between;font-weight:700;opacity:.9;padding-bottom:4px}
+.log .r{padding:5px 0;border-top:1px solid rgba(255,255,255,.08)}
+.log .r div:first-child{display:flex;justify-content:space-between;gap:8px}
+.log .r div:last-child{opacity:.82}
+.log .empty{opacity:.65;padding-top:4px}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.stack span{background:#fff;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.nums div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.nums b{display:block;font:700 20px Sora,sans-serif;color:var(--ink)}
+@media (max-width:1100px){main{grid-template-columns:1fr}.phones{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kodu · teacher guide</h1>
+  <p>Kodu connects expats in Estonia with local tradespeople who speak their language. Two real test accounts are signed in below, side by side: <b>Sofía</b>, the customer, and <b>Mart</b>, the plumber. Follow the checklist; each step takes about a minute, and every backend call is explained under the phones.</p>
+  <div class="bar">
+    <button class="btn p" id="reset">Reset demo data</button>
+    <a class="btn" href="admin.html?email=kodu.admin%40example.com" target="_blank" rel="noopener">Open admin panel ↗</a>
+    <a class="btn g" href="/" target="_blank" rel="noopener">Open the app in a full tab ↗</a>
+    <a class="btn g" href="https://github.com/Porcel2/Dig105-Maan-Ronhaar" target="_blank" rel="noopener">Code on GitHub ↗</a>
+    <span id="status" aria-live="polite"></span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2 style="font-size:18px">Test logins</h2>
+      <div class="logins">
+        <b>Sofía (customer)</b><span><code>kodu.customer@example.com</code></span>
+        <b>Mart (plumber)</b><span><code>kodu.provider@example.com</code></span>
+        <b>Password</b><span><code>Kodu2026</code> for both</span>
+        <b>Admin</b><span><code>kodu.admin@example.com</code>, password shared by the team</span>
+        <b>Test card</b><span><code>4242 4242 4242 4242</code>, any future date, any CVC</span>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:10px 0 0">The phones sign in by themselves. Nothing here is real money: Stripe runs in test mode.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:18px">Checklist</h2>
+      <div class="prog"><div class="track"><div class="fill" id="fill"></div></div><span id="count" style="font-size:13px;white-space:nowrap"></span></div>
+      <ol class="check" id="check">
+        <li data-k="logins"><label><input type="checkbox"><div><h3>Two real logins in one tab <span class="who b">Both</span></h3>
+          <div class="steps">Left is Sofía, right is Mart. Each phone keeps its own session, so you can play both sides at once.</div>
+          <div class="tech"><b>Supabase Auth</b> with email and password (Google sign in also works in the full app). Row level security on every table: each account only ever receives its own rows.</div></div></label></li>
+
+        <li data-k="chat"><label><input type="checkbox"><div><h3>Translated chat <span class="who s">Sofía</span><span class="who m">Mart</span></h3>
+          <div class="steps">Sofía: open <i>Replace a tap cartridge</i>, tap <i>Message Mart</i> and write in English. Mart's phone shows it in Estonian a moment later. Reply in Estonian as Mart and Sofía reads English.</div>
+          <div class="tech"><b>send-message</b> Edge Function calls <b>DeepL</b> and stores both texts. New messages arrive through <b>Supabase Realtime</b>, no refresh.</div></div></label></li>
+
+        <li data-k="pay"><label><input type="checkbox"><div><h3>Accept a quote and pay <span class="who s">Sofía</span></h3>
+          <div class="steps">Sofía: open <i>Bathroom sink drains slowly</i>. Mart's quote is waiting (€60 labour, €15 materials). Accept it and pay with the test card above. Stripe opens in this tab and brings you back here, with the money shown as held by Kodu.</div>
+          <div class="tech"><b>Stripe Checkout</b> in test mode, confirmed by the <b>stripe-webhook</b> Edge Function. The payment is stored as <i>held</i> (escrow) until the job is confirmed.</div></div></label></li>
+
+        <li data-k="quote"><label><input type="checkbox"><div><h3>Send a quote as the plumber <span class="who m">Mart</span></h3>
+          <div class="steps">Mart: open the new request <i>Fix a running toilet</i>, set a price and tap <i>Send quote</i>. It appears on Sofía's phone.</div>
+          <div class="tech">A database trigger locks the price once a quote is sent, and only the customer can accept it.</div></div></label></li>
+
+        <li data-k="release"><label><input type="checkbox"><div><h3>Finish the job and release the money <span class="who m">Mart</span><span class="who s">Sofía</span></h3>
+          <div class="steps">Mart: open <i>Replace a tap cartridge</i> and tap <i>Mark job as done</i>, then confirm. Sofía: open the same job and tap <i>Confirm job is done</i>. The payment is released to Mart.</div>
+          <div class="tech"><b>release-payment</b> Edge Function. If the customer forgets, a <b>pg_cron</b> job releases it automatically 72 hours after the booked time.</div></div></label></li>
+
+        <li data-k="report"><label><input type="checkbox"><div><h3>Report a problem <span class="who s">Sofía</span></h3>
+          <div class="steps">Reset first if you already released it. Sofía: open <i>Replace a tap cartridge</i>, tap <i>Report a problem or cancel</i>, choose a reason and send. A complaint number (KOD…) appears and the payment stays on hold.</div>
+          <div class="tech">Creates a row in <b>complaints</b> and marks the job as disputed. A paid booking cannot be cancelled directly: the database refuses and points to this flow.</div></div></label></li>
+
+        <li data-k="admin"><label><input type="checkbox"><div><h3>Settle it as Kodu <span class="who a">Admin</span></h3>
+          <div class="steps">Open the admin panel (button at the top). In <i>Problems</i>, open the job: both chats and photos are there. Message Sofía or Mart privately, then refund or release. They see “Kodu wrote to you”.</div>
+          <div class="tech">Admin actions run as checked database functions and the <b>resolve-dispute</b> Edge Function. Each settlement is logged in <b>admin_actions</b>.</div></div></label></li>
+
+        <li data-k="lang"><label><input type="checkbox"><div><h3>The app in your language <span class="who b">Either</span></h3>
+          <div class="steps">Tap <i>EN</i> at the top of a phone and pick another language, for example Arabic: the whole app translates and mirrors right to left.</div>
+          <div class="tech"><b>translate-ui</b> Edge Function with DeepL, cached in the <b>ui_translations</b> table so each language is only translated once.</div></div></label></li>
+
+        <li data-k="behind"><label><input type="checkbox"><div><h3>Look behind the scenes <span class="who b">Both</span></h3>
+          <div class="steps">Under each phone, every call to Supabase and Stripe is listed with what it does and whether the security rules allowed it.</div>
+          <div class="tech">Static site on <b>Vercel</b> (deploys from GitHub on every push) talking straight to <b>Supabase</b>: Postgres, Auth, Storage, Realtime and Edge Functions.</div></div></label></li>
+      </ol>
+      <p style="font-size:13px;color:var(--muted);margin:10px 0 0"><b>Reset demo data</b> puts both accounts back to the start: one paid booking, one quote waiting, one new request. It only touches the two test accounts.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:18px">How it is built</h2>
+      <div class="stack"><span>HTML, CSS, JavaScript</span><span>Supabase Postgres</span><span>Row level security</span><span>Supabase Auth + Google</span><span>Edge Functions (Deno)</span><span>Realtime</span><span>Storage</span><span>Stripe Checkout + Connect</span><span>DeepL</span><span>pg_cron</span><span>Vercel</span><span>Installable app (PWA)</span></div>
+      <div class="nums"><div><b>19</b>database tables</div><div><b>9</b>Edge Functions</div><div><b>16</b>app languages, Arabic right to left</div><div><b>2</b>sides: customer and provider</div></div>
+      <p style="font-size:14px;margin:12px 0 0">Code: <a href="https://github.com/Porcel2/Dig105-Maan-Ronhaar/tree/main/supabase/migrations" target="_blank" rel="noopener">database and security rules</a> · <a href="https://github.com/Porcel2/Dig105-Maan-Ronhaar/tree/main/supabase/functions" target="_blank" rel="noopener">Edge Functions</a> · <a href="https://github.com/Porcel2/Dig105-Maan-Ronhaar/tree/main/prototype/src" target="_blank" rel="noopener">app screens</a> · <a href="https://github.com/Porcel2/Dig105-Maan-Ronhaar#readme" target="_blank" rel="noopener">README</a></p>
+    </div>
+  </section>
+
+  <section class="phones">
+    <div class="phone"><div class="top"><b>Sofía · customer</b><span>kodu.customer@example.com</span></div><iframe id="fa" title="Sofía, the customer" allow="clipboard-write"></iframe><div class="log" id="la"></div></div>
+    <div class="phone"><div class="top"><b>Mart · plumber</b><span>kodu.provider@example.com</span></div><iframe id="fb" title="Mart, the plumber" allow="clipboard-write"></iframe><div class="log" id="lb"></div></div>
+  </section>
+</main>
+
+<script>
+// Public settings for the live backend. Both values are meant to be public: the database's
+// security rules decide what each person can see. Never put secret keys in this file.
+window.KODU_CONFIG = {
+  supabaseUrl: "https://nunbubpbnhjrbtdgifhc.supabase.co",
+  supabaseAnonKey: "sb_publishable_gtgZZqYHh6mt8LYcfxkZAQ_cmBATwbP",
+  stripePublishableKey: "pk_test_51UglHN2WGLrLeM505hBnNZDG6o2SSXn5RwmKOX3T2W3RiUrjFURVSOm3k693AdJs5GxfXHfF1DmuzOQmfemLKNCV00SxaDw8wc", // public test key
+};
+
+</script>
+<script>
+(function () {
+  var cfg = window.KODU_CONFIG || {};
+  var q = new URLSearchParams(location.search);
+  var frames = { a: document.getElementById("fa"), b: document.getElementById("fb") };
+  var role = { a: "expat", b: "provider" };
+  function src(slot, extra) { return "index.html?slot=" + slot + "&as=" + role[slot] + (extra || ""); }
+  // Back from Stripe: hand the result to the phone that paid
+  var paySlot = q.get("pay_slot"), extra = "";
+  if ((paySlot === "a" || paySlot === "b") && q.get("checkout")) {
+    extra = "&checkout=" + encodeURIComponent(q.get("checkout")) + (q.get("session_id") ? "&session_id=" + encodeURIComponent(q.get("session_id")) : "") + (q.get("job") ? "&job=" + encodeURIComponent(q.get("job")) : "");
+    history.replaceState(null, "", location.pathname);
+  }
+  frames.a.src = src("a", paySlot === "a" ? extra : "");
+  frames.b.src = src("b", paySlot === "b" ? extra : "");
+
+  // Checklist, remembered in this browser
+  var KEY = "koduT.checks", done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+  var items = document.querySelectorAll("#check li");
+  function paint() {
+    var n = 0;
+    items.forEach(function (li) { var on = !!done[li.dataset.k]; li.classList.toggle("done", on); li.querySelector("input").checked = on; if (on) n++; });
+    document.getElementById("count").textContent = n + " of " + items.length + " checked";
+    document.getElementById("fill").style.width = (100 * n / items.length) + "%";
+  }
+  document.getElementById("check").addEventListener("change", function (e) {
+    var li = e.target.closest("li"); if (!li) return;
+    done[li.dataset.k] = e.target.checked; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (x) {}
+    paint();
+  });
+  paint();
+
+  // Behind the scenes, under each phone
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var seen = { a: -1, b: -1 };
+  function log(slot) {
+    var box = document.getElementById("l" + slot), w;
+    try { w = frames[slot].contentWindow; } catch (e) { return; }
+    var calls = (w && w.KODU_CALLS) || [], ex = w && w.KODU_EXPLAIN;
+    var sig = calls.length + ":" + calls.reduce(function (s, c) { return s + c.status; }, 0);
+    if (sig === seen[slot]) return; seen[slot] = sig;
+    var rows = ex ? calls.slice(-30).reverse().map(function (c) {
+      var x = ex(c); if (!x) return "";
+      var ok = c.status >= 200 && c.status < 400, col = c.status === 0 ? "#F2C14E" : ok ? "#7FD3B4" : "#FF9B8A";
+      var note = c.status === 401 || c.status === 403 ? " Blocked by the security rules." : c.status >= 400 ? " Refused." : "";
+      return '<div class="r"><div><b>' + esc(x.where) + '</b><span style="color:' + col + '">' + (c.status === 0 ? "…" : c.status === -1 ? "offline" : c.status) + " · " + c.ms + ' ms</span></div><div>' + esc(x.what + note) + "</div></div>";
+    }).join("") : "";
+    box.innerHTML = '<div class="h"><span>Behind the scenes</span><span style="font-weight:400;opacity:.7">newest first</span></div>' + (rows || '<div class="empty">Each call this phone makes to the backend shows up here.</div>');
+  }
+  setInterval(function () { log("a"); log("b"); }, 700);
+
+  // One click reset
+  var btn = document.getElementById("reset"), status = document.getElementById("status");
+  btn.addEventListener("click", async function () {
+    btn.disabled = true; status.textContent = "Resetting…";
+    try {
+      var r = await fetch(cfg.supabaseUrl + "/rest/v1/rpc/reset_demo", { method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.supabaseAnonKey, Authorization: "Bearer " + cfg.supabaseAnonKey }, body: "{}" });
+      var body = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(body.message || "The reset did not run (" + r.status + ")");
+      // forget what each phone remembered locally (logins stay)
+      Object.keys(localStorage).forEach(function (k) { if (/^kodu\./.test(k) && /@[ab]$/.test(k) && !/^kodu\.uidict\./.test(k)) localStorage.removeItem(k); });
+      done = {}; try { localStorage.removeItem(KEY); } catch (x) {} paint();
+      frames.a.src = src("a"); frames.b.src = src("b"); seen = { a: -1, b: -1 };
+      status.textContent = "Done. Fresh start: one paid booking, one quote waiting, one new request.";
+    } catch (e) { status.textContent = e.message; }
+    finally { setTimeout(function () { btn.disabled = false; }, 2000); }
+  });
+})();
+</script>
+</body>
+</html>

@@ -137,7 +137,13 @@
       if (sent && sent[0]) { const acc = await api.acceptQuote(sent[0]); if (acc.error) { toast(acc.error.message, "err"); return; } }
       // Stripe Checkout: send the customer to Stripe's hosted payment page
       const co = await callFn("create-checkout-session", { job_id: j.dbId });
-      if (co.url) { save(); toast("Opening Stripe's secure payment page…"); location.href = co.url; return; }
+      if (co.url) {
+        save(); toast("Opening Stripe's secure payment page…");
+        // Stripe's page cannot open inside the teacher page's phone frame: open it in the whole tab, and come back to the teacher page after
+        if (window.KODU_SLOT && window.top !== window) { try { localStorage.setItem("koduT.checkout", JSON.stringify({ slot: window.KODU_SLOT, at: Date.now() })); } catch (x) {} window.top.location.href = co.url; }
+        else location.href = co.url;
+        return;
+      }
       if (co.error && !co.test_mode) { toast(co.error, "err"); return; }
       const { data, error } = await api.startPayment(j.dbId, quote(j).total);
       if (error) { toast(error.message, "err"); return; }
@@ -189,7 +195,7 @@
     b.disabled = true; b.textContent = "Opening Stripe…";
     const { data, error } = await api.setUpPayouts();
     if (error || !data || !data.url) { toast((error && error.message) || (data && data.error) || "Could not open Stripe", "err"); b.disabled = false; b.textContent = "Set up payouts with Stripe"; return; }
-    location.href = data.url;
+    (window.KODU_SLOT && window.top !== window ? window.top : window).location.href = data.url;
   });
   // the return address Stripe sends providers back to
   const origSetUp = api.setUpPayouts;

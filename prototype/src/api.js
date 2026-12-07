@@ -17,7 +17,7 @@
     setItem: (k, v) => (tabAuth() ? sessionStorage : localStorage).setItem(k, v),
     removeItem: (k) => (tabAuth() ? sessionStorage : localStorage).removeItem(k),
   };
-  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { storage: store } }) : null;
+  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { storage: store, ...(window.KODU_SLOT ? { storageKey: "sb-kodu-auth-" + window.KODU_SLOT } : {}) } }) : null;
   const notLive = () => Promise.resolve({ data: null, error: { message: "Demo mode: backend not configured" } });
   const guard = (fn) => (live ? fn : notLive);
   // Readable columns only: the landlord's email and Stripe ids stay on the server

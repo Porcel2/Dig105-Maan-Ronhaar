@@ -2,6 +2,48 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* Teacher mode helpers, before anything else runs.
+   ?slot=a|b  gives this copy of the app its own saved state and login, so the teacher page can show
+              Sofía (customer) and Mart (provider) side by side in one browser tab.
+   Every call to the backend is also noted here, for the "Behind the scenes" panel (teacher.js). */
+(function () {
+  var q = new URLSearchParams(location.search), slot = q.get("slot");
+  if (slot === "a" || slot === "b") {
+    window.KODU_SLOT = slot;
+    var P = Storage.prototype, get = P.getItem, set = P.setItem, rem = P.removeItem;
+    var k = function (key) { key = String(key); return key.indexOf("kodu.") === 0 ? key + "@" + slot : key; };
+    P.getItem = function (key) { return get.call(this, k(key)); };
+    P.setItem = function (key, v) { return set.call(this, k(key), v); };
+    P.removeItem = function (key) { return rem.call(this, k(key)); };
+    // the teacher page phones start with necessary cookies only, so no banner covers the app
+    try { if (!localStorage.getItem("kodu.cookie")) localStorage.setItem("kodu.cookie", "no"); } catch (e) {}
+    // keep ?slot in the address when the app tidies it, so a reload stays in the same slot
+    ["replaceState", "pushState"].forEach(function (m) {
+      var orig = history[m];
+      history[m] = function (st, t, url) {
+        if (url != null) { var u = new URL(url, location.href); u.searchParams.set("slot", slot); url = u.pathname + u.search + u.hash; }
+        return orig.call(this, st, t, url);
+      };
+    });
+  } else if (q.get("checkout")) {
+    // Back from Stripe after paying inside the teacher page: return there, to the same phone
+    try {
+      var t = JSON.parse(localStorage.getItem("koduT.checkout") || "null");
+      if (t && Date.now() - t.at < 3600000) { localStorage.removeItem("koduT.checkout"); q.set("pay_slot", t.slot); location.replace("/teacher.html?" + q.toString()); }
+    } catch (e) {}
+  }
+  window.KODU_CALLS = [];
+  var f = window.fetch;
+  if (f) window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || "", method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    var t0 = Date.now(), rec = { url: url, method: method, at: t0, status: 0, ms: 0 };
+    if (/supabase\.co\/|stripe\.com\//.test(url)) { window.KODU_CALLS.push(rec); if (window.KODU_CALLS.length > 200) window.KODU_CALLS.shift(); }
+    return f.apply(this, arguments).then(function (r) { rec.status = r.status; rec.ms = Date.now() - t0; window.dispatchEvent(new Event("kodu-call")); return r; },
+      function (e) { rec.status = -1; rec.ms = Date.now() - t0; window.dispatchEvent(new Event("kodu-call")); throw e; });
+  };
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kodu: local help in your language</title>
 <meta name="description" content="Book verified tradespeople in Tallinn who speak your language, with translated chat and payments held safely until the job is done.">
