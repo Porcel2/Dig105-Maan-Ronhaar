@@ -140,7 +140,7 @@
       if (co.url) {
         save(); toast("Opening Stripe's secure payment page…");
         // Stripe's page cannot open inside the teacher page's phone frame: open it in the whole tab, and come back to the teacher page after
-        if (window.KODU_SLOT && window.top !== window) { try { localStorage.setItem("koduT.checkout", JSON.stringify({ slot: window.KODU_SLOT, at: Date.now() })); } catch (x) {} window.top.location.href = co.url; }
+        if (window.KODU_SLOT && window.top !== window) { try { localStorage.setItem("koduT.checkout", JSON.stringify({ slot: window.KODU_SLOT, at: Date.now(), back: window.top.location.pathname })); } catch (x) {} window.top.location.href = co.url; }
         else location.href = co.url;
         return;
       }

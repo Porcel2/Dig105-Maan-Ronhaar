@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodu · Live demo</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16201D;--ivory:#F6F2EA;--mint:#BFE3D6;--green:#0E5A4C;--terra:#D9643A;--onink:#C9DDD6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--onink);font:16px/1.4 "DM Sans",system-ui,sans-serif}
+.top{position:fixed;top:0;left:0;right:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font:700 24px Sora,sans-serif;color:var(--ivory)}
+.brand small{font:500 14px "DM Sans",sans-serif;color:#9FB4AD;letter-spacing:.06em;text-transform:uppercase;margin-left:8px}
+.tools{display:flex;gap:8px}
+.tools button{background:transparent;color:var(--onink);border:1px solid rgba(201,221,214,.3);border-radius:10px;padding:7px 12px;font:600 14px "DM Sans",sans-serif;cursor:pointer}
+.tools button:hover{border-color:var(--mint);color:var(--ivory)}
+.stage{position:fixed;top:64px;bottom:118px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:56px}
+.stage.nocap{bottom:24px}
+.slot{display:flex;flex-direction:column;align-items:center;transition:opacity .35s, filter .35s}
+.slot.dim{opacity:.38;filter:saturate(.5)}
+.label{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;font:700 20px Sora,sans-serif;color:var(--ivory)}
+.label span{font:500 15px "DM Sans",sans-serif;color:#9FB4AD}
+.frame{width:400px;height:860px}
+.bezel{width:400px;height:860px;border-radius:52px;padding:12px;background:#0B1210;box-shadow:0 0 0 2px #2C3A36,0 30px 80px rgba(0,0,0,.45);transition:box-shadow .35s}
+.slot.on .bezel{box-shadow:0 0 0 3px var(--mint),0 30px 80px rgba(0,0,0,.45),0 0 60px rgba(191,227,214,.25)}
+.bezel iframe{width:100%;height:100%;border:0;border-radius:40px;background:var(--ivory);display:block}
+.cap{position:fixed;left:0;right:0;bottom:0;height:118px;display:flex;align-items:center;justify-content:center;gap:28px;padding:0 28px}
+.cap.hide{display:none}
+.num{flex:none;width:52px;height:52px;border-radius:26px;background:var(--terra);color:#fff;font:700 24px Sora,sans-serif;display:flex;align-items:center;justify-content:center}
+.txt{max-width:980px}
+.txt b{display:block;font:700 26px Sora,sans-serif;color:var(--ivory)}
+.txt span{display:block;font-size:19px;color:var(--onink);margin-top:2px}
+.dots{display:flex;gap:8px;margin-left:12px}
+.dots button{width:12px;height:12px;border-radius:6px;border:0;background:#3A4A45;padding:0;cursor:pointer}
+.dots button.on{background:var(--mint);width:28px}
+.hint{position:fixed;right:28px;bottom:10px;font-size:12px;color:#6F837C}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <svg aria-hidden="true" width="34" height="34" viewBox="0 0 120 120"><rect width="120" height="120" rx="30" fill="#BFE3D6"/><path d="M60 22 L98 52 L98 98 L22 98 L22 52 Z" fill="#0E5A4C"/><path d="M50 60 L50 88 M50 75 L68 60 M56 71 L70 88" stroke="#F6F2EA" stroke-width="8" stroke-linecap="round" fill="none"/></svg>
+    kodu <small>Live demo</small>
+  </div>
+  <div class="tools">
+    <button id="bCap" title="Show or hide the captions (C)">Captions</button>
+    <button id="bFull" title="Full screen (F)">Full screen</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="slot" id="sa"><div class="label">Sofía <span>customer · speaks English</span></div><div class="frame" id="wa"><div class="bezel"><iframe id="fa" title="Sofía, the customer" allow="clipboard-write"></iframe></div></div></div>
+  <div class="slot" id="sb"><div class="label">Mart <span>plumber · speaks Estonian</span></div><div class="frame" id="wb"><div class="bezel"><iframe id="fb" title="Mart, the plumber" allow="clipboard-write"></iframe></div></div></div>
+</div>
+
+<div class="cap" id="cap" aria-live="polite">
+  <div class="num" id="n">1</div>
+  <div class="txt"><b id="t"></b><span id="s"></span></div>
+  <div class="dots" id="dots"></div>
+</div>
+<div class="hint">← → steps · C captions · F full screen</div>
+
+<script>
+(function () {
+  // The two phones are the real app, each with its own login (slots a and b)
+  var q = new URLSearchParams(location.search);
+  var fr = { a: document.getElementById("fa"), b: document.getElementById("fb") };
+  var role = { a: "expat", b: "provider" };
+  function src(slot, extra) { return "index.html?slot=" + slot + "&as=" + role[slot] + (extra || ""); }
+  var paySlot = q.get("pay_slot"), extra = "";
+  if ((paySlot === "a" || paySlot === "b") && q.get("checkout")) {
+    extra = "&checkout=" + encodeURIComponent(q.get("checkout")) + (q.get("session_id") ? "&session_id=" + encodeURIComponent(q.get("session_id")) : "") + (q.get("job") ? "&job=" + encodeURIComponent(q.get("job")) : "");
+    history.replaceState(null, "", location.pathname);
+  }
+  fr.a.src = src("a", paySlot === "a" ? extra : "");
+  fr.b.src = src("b", paySlot === "b" ? extra : "");
+
+  // Steps of the story; focus says which phone to look at
+  var steps = [
+    { f: "a", t: "Sofía needs a plumber who speaks her language", s: "She filters by language and sees fixed prices before anyone visits." },
+    { f: "a", t: "She books a fixed price job and pays", s: "Stripe takes the card. Kodu holds the money until the job is done." },
+    { f: "b", t: "Mart gets the booking", s: "Everything arrives in Estonian, his language." },
+    { f: "both", t: "They chat, each in their own language", s: "Sofía writes in English, Mart reads Estonian. Every message is translated by DeepL." },
+    { f: "b", t: "Mart finishes the job", s: "He marks it as done from his phone." },
+    { f: "a", t: "Sofía confirms, Mart gets paid", s: "The held money is released to Mart in full, and Sofía leaves a review." },
+    { f: "both", t: "The whole app speaks 16 languages", s: "Tap the language button at the top: even Arabic, right to left." }
+  ];
+  var KEY = "koduD.step", i = 0;
+  try { i = Math.min(steps.length - 1, Math.max(0, parseInt(sessionStorage.getItem(KEY) || "0", 10) || 0)); } catch (e) {}
+  var dots = document.getElementById("dots");
+  steps.forEach(function (_, k) { var b = document.createElement("button"); b.setAttribute("aria-label", "Step " + (k + 1)); b.onclick = function () { show(k); }; dots.appendChild(b); });
+  function show(k) {
+    i = Math.max(0, Math.min(steps.length - 1, k));
+    try { sessionStorage.setItem(KEY, String(i)); } catch (e) {}
+    var st = steps[i];
+    document.getElementById("n").textContent = i + 1;
+    document.getElementById("t").textContent = st.t;
+    document.getElementById("s").textContent = st.s;
+    [].forEach.call(dots.children, function (d, k) { d.classList.toggle("on", k === i); });
+    var capOn = !document.getElementById("cap").classList.contains("hide");
+    ["a", "b"].forEach(function (x) {
+      var el = document.getElementById("s" + x), focus = st.f === "both" || st.f === x;
+      el.classList.toggle("on", capOn && st.f !== "both" && focus);
+      el.classList.toggle("dim", capOn && !focus);
+    });
+  }
+  show(i);
+
+  // Scale both phones to fill the screen height
+  function fit() {
+    var stage = document.getElementById("stage"), h = stage.clientHeight - 40, w = (window.innerWidth - 56 - 80) / 2;
+    var s = Math.max(0.5, Math.min(h / 860, w / 400, 1.6));
+    ["wa", "wb"].forEach(function (id) {
+      var el = document.getElementById(id), bz = el.firstElementChild;
+      el.style.width = 400 * s + "px"; el.style.height = 860 * s + "px";
+      bz.style.transform = "scale(" + s + ")"; bz.style.transformOrigin = "top left";
+    });
+  }
+  window.addEventListener("resize", fit); fit();
+
+  function toggleCap() { document.getElementById("cap").classList.toggle("hide"); document.getElementById("stage").classList.toggle("nocap"); fit(); show(i); }
+  function full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+  document.getElementById("bCap").onclick = toggleCap;
+  document.getElementById("bFull").onclick = full;
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight" || e.key === "PageDown") { show(i + 1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { show(i - 1); e.preventDefault(); }
+    else if (e.key === "c" || e.key === "C") toggleCap();
+    else if (e.key === "f" || e.key === "F") full();
+  });
+  // A presentation clicker sends Page Down / Page Up: they move the steps even when a phone has focus
+  ["a", "b"].forEach(function (x) {
+    fr[x].addEventListener("load", function () {
+      try { fr[x].contentWindow.addEventListener("keydown", function (e) {
+        if (e.key === "PageDown") { show(i + 1); e.preventDefault(); }
+        else if (e.key === "PageUp") { show(i - 1); e.preventDefault(); }
+      }); } catch (err) {}
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@
 
   if (slot) {
     const st = document.createElement("style");
-    st.textContent = ".devbar{display:none!important}";
+    st.textContent = ".devbar,#koduLive{display:none!important}";
     document.head.appendChild(st);
   }
 

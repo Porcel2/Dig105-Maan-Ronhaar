@@ -30,7 +30,7 @@
     // Back from Stripe after paying inside the teacher page: return there, to the same phone
     try {
       var t = JSON.parse(localStorage.getItem("koduT.checkout") || "null");
-      if (t && Date.now() - t.at < 3600000) { localStorage.removeItem("koduT.checkout"); q.set("pay_slot", t.slot); location.replace("/teacher.html?" + q.toString()); }
+      if (t && Date.now() - t.at < 3600000) { localStorage.removeItem("koduT.checkout"); q.set("pay_slot", t.slot); location.replace((t.back === "/demo.html" ? "/demo.html" : "/teacher.html") + "?" + q.toString()); }
     } catch (e) {}
   }
   window.KODU_CALLS = [];

@@ -30,7 +30,7 @@
     // Back from Stripe after paying inside the teacher page: return there, to the same phone
     try {
       var t = JSON.parse(localStorage.getItem("koduT.checkout") || "null");
-      if (t && Date.now() - t.at < 3600000) { localStorage.removeItem("koduT.checkout"); q.set("pay_slot", t.slot); location.replace("/teacher.html?" + q.toString()); }
+      if (t && Date.now() - t.at < 3600000) { localStorage.removeItem("koduT.checkout"); q.set("pay_slot", t.slot); location.replace((t.back === "/demo.html" ? "/demo.html" : "/teacher.html") + "?" + q.toString()); }
     } catch (e) {}
   }
   window.KODU_CALLS = [];
@@ -3752,7 +3752,7 @@ ${card("Most requested jobs", titles.length ? titles.map(([a, v]) => meter(a, v,
       if (co.url) {
         save(); toast("Opening Stripe's secure payment page…");
         // Stripe's page cannot open inside the teacher page's phone frame: open it in the whole tab, and come back to the teacher page after
-        if (window.KODU_SLOT && window.top !== window) { try { localStorage.setItem("koduT.checkout", JSON.stringify({ slot: window.KODU_SLOT, at: Date.now() })); } catch (x) {} window.top.location.href = co.url; }
+        if (window.KODU_SLOT && window.top !== window) { try { localStorage.setItem("koduT.checkout", JSON.stringify({ slot: window.KODU_SLOT, at: Date.now(), back: window.top.location.pathname })); } catch (x) {} window.top.location.href = co.url; }
         else location.href = co.url;
         return;
       }
@@ -4067,7 +4067,7 @@ window.UI_KEYS = ["Expat","Provider","Cookies on Kodu.","We use necessary cookie
 
   if (slot) {
     const st = document.createElement("style");
-    st.textContent = ".devbar{display:none!important}";
+    st.textContent = ".devbar,#koduLive{display:none!important}";
     document.head.appendChild(st);
   }
 
